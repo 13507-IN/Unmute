@@ -1,0 +1,146 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0b1022" />
+      <stop offset="55%" stop-color="#171c3a" />
+      <stop offset="100%" stop-color="#0f152a" />
+    </linearGradient>
+    <linearGradient id="wallGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1c2447" />
+      <stop offset="100%" stop-color="#121731" />
+    </linearGradient>
+    <linearGradient id="floorGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2a2136" />
+      <stop offset="100%" stop-color="#120e1c" />
+    </linearGradient>
+    <linearGradient id="deskGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#7a5236" />
+      <stop offset="100%" stop-color="#3a261b" />
+    </linearGradient>
+    <linearGradient id="windowGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1b2a5c" />
+      <stop offset="100%" stop-color="#3b2a55" />
+    </linearGradient>
+    <radialGradient id="lampGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fde68a" stop-opacity="0.75" />
+      <stop offset="45%" stop-color="#f59e0b" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#f59e0b" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="tealGlow" cx="20%" cy="20%" r="55%">
+      <stop offset="0%" stop-color="#14b8a6" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#14b8a6" stop-opacity="0" />
+    </radialGradient>
+    <filter id="softBlur" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="10" />
+    </filter>
+  </defs>
+
+  <rect width="1600" height="900" fill="url(#bgGrad)" />
+  <rect width="1600" height="900" fill="url(#tealGlow)" />
+
+  <!-- Office wall -->
+  <rect x="0" y="0" width="1600" height="660" fill="url(#wallGrad)" opacity="0.75" />
+  <g stroke="#2c3563" stroke-width="2" opacity="0.35">
+    <line x1="0" y1="150" x2="1600" y2="150" />
+    <line x1="0" y1="420" x2="1600" y2="420" />
+  </g>
+
+  <!-- Window with evening city skyline -->
+  <g>
+    <rect x="980" y="120" width="500" height="380" rx="18" fill="#0a0f22" stroke="#3d4677" stroke-width="6" />
+    <rect x="998" y="138" width="464" height="344" rx="10" fill="url(#windowGrad)" />
+    <g fill="#0c1230">
+      <rect x="1010" y="350" width="70" height="132" />
+      <rect x="1092" y="300" width="58" height="182" />
+      <rect x="1162" y="368" width="84" height="114" />
+      <rect x="1258" y="276" width="64" height="206" />
+      <rect x="1334" y="330" width="58" height="152" />
+      <rect x="1402" y="300" width="50" height="182" />
+    </g>
+    <g fill="#fbbf24" opacity="0.85">
+      <rect x="1022" y="372" width="10" height="12" />
+      <rect x="1044" y="400" width="10" height="12" />
+      <rect x="1104" y="326" width="10" height="12" />
+      <rect x="1120" y="356" width="10" height="12" />
+      <rect x="1180" y="392" width="10" height="12" />
+      <rect x="1210" y="418" width="10" height="12" />
+      <rect x="1272" y="304" width="10" height="12" />
+      <rect x="1294" y="344" width="10" height="12" />
+      <rect x="1348" y="356" width="10" height="12" />
+      <rect x="1416" y="328" width="10" height="12" />
+    </g>
+    <circle cx="1410" cy="200" r="34" fill="#fde68a" opacity="0.75" filter="url(#softBlur)" />
+    <circle cx="1410" cy="200" r="18" fill="#fffbeb" opacity="0.9" />
+    <line x1="1230" y1="138" x2="1230" y2="482" stroke="#3d4677" stroke-width="5" />
+    <line x1="998" y1="310" x2="1462" y2="310" stroke="#3d4677" stroke-width="5" />
+  </g>
+
+  <!-- Pinboard with exhibition flyers -->
+  <g>
+    <rect x="90" y="150" width="470" height="300" rx="14" fill="#3a2a22" stroke="#5a4132" stroke-width="10" />
+    <rect x="112" y="172" width="426" height="256" rx="6" fill="#4a362b" />
+    <g transform="rotate(-4 210 290)">
+      <rect x="140" y="210" width="140" height="170" rx="6" fill="#f8fafc" />
+      <rect x="152" y="224" width="116" height="58" rx="4" fill="#0f766e" />
+      <circle cx="210" cy="253" r="18" fill="#fde68a" />
+      <rect x="152" y="296" width="96" height="8" rx="4" fill="#334155" />
+      <rect x="152" y="314" width="72" height="8" rx="4" fill="#64748b" />
+      <rect x="152" y="344" width="52" height="18" rx="9" fill="#f59e0b" />
+    </g>
+    <g transform="rotate(3 360 290)">
+      <rect x="300" y="196" width="130" height="150" rx="6" fill="#fef3c7" />
+      <rect x="312" y="210" width="106" height="52" rx="4" fill="#b45309" />
+      <path d="M330 280 Q356 248 382 280" fill="none" stroke="#0f766e" stroke-width="5" stroke-linecap="round" />
+      <rect x="312" y="300" width="88" height="8" rx="4" fill="#475569" />
+      <rect x="312" y="318" width="64" height="8" rx="4" fill="#64748b" />
+    </g>
+    <g transform="rotate(-2 470 300)">
+      <rect x="448" y="220" width="70" height="170" rx="5" fill="#fce7f3" />
+      <rect x="456" y="232" width="54" height="52" rx="4" fill="#be185d" />
+      <rect x="456" y="298" width="44" height="7" rx="3" fill="#475569" />
+      <rect x="456" y="314" width="36" height="7" rx="3" fill="#64748b" />
+      <rect x="456" y="330" width="48" height="7" rx="3" fill="#64748b" />
+    </g>
+    <g fill="#fbbf24">
+      <circle cx="210" cy="208" r="6" />
+      <circle cx="365" cy="194" r="6" />
+      <circle cx="483" cy="218" r="6" />
+    </g>
+  </g>
+
+  <!-- Desk -->
+  <polygon points="120,640 980,640 1040,700 80,700" fill="url(#deskGrad)" />
+  <rect x="80" y="700" width="960" height="26" fill="#2a1b13" />
+  <rect x="150" y="726" width="34" height="174" fill="#2f2017" />
+  <rect x="920" y="726" width="34" height="174" fill="#2f2017" />
+
+  <!-- Lamp with warm glow -->
+  <circle cx="790" cy="520" r="220" fill="url(#lampGlow)" />
+  <path d="M820 640 L820 470 Q820 420 866 420" fill="none" stroke="#94a3b8" stroke-width="9" stroke-linecap="round" />
+  <path d="M836 418 L906 418 L934 470 L812 470 Z" fill="#f59e0b" />
+  <ellipse cx="874" cy="470" rx="61" ry="10" fill="#fde68a" opacity="0.85" />
+
+  <!-- Papers, folder, mug, plant on desk -->
+  <g>
+    <rect x="240" y="622" width="190" height="18" rx="4" fill="#f8fafc" transform="rotate(-3 240 622)" />
+    <rect x="256" y="604" width="170" height="18" rx="4" fill="#e2e8f0" transform="rotate(2 256 604)" />
+    <rect x="540" y="600" width="150" height="40" rx="8" fill="#0f766e" />
+    <rect x="560" y="590" width="110" height="18" rx="6" fill="#14b8a6" />
+    <rect x="470" y="588" width="52" height="52" rx="10" fill="#f1f5f9" />
+    <path d="M522 600 Q548 606 522 624" fill="none" stroke="#f1f5f9" stroke-width="7" />
+    <rect x="474" y="582" width="44" height="8" rx="4" fill="#cbd5e1" />
+    <rect x="660" y="596" width="86" height="44" rx="6" fill="#7c2d12" />
+    <rect x="668" y="606" width="70" height="10" rx="4" fill="#fbbf24" opacity="0.8" />
+  </g>
+
+  <!-- Two visitor chairs -->
+  <g fill="#1c2447" stroke="#3d4677" stroke-width="4">
+    <path d="M190 690 Q160 690 160 740 L160 900 L196 900 L196 760 L300 760 L300 900 L336 900 L336 740 Q336 690 306 690 Z" />
+    <path d="M1130 700 Q1104 700 1104 748 L1104 900 L1138 900 L1138 768 L1230 768 L1230 900 L1264 900 L1264 748 Q1264 700 1238 700 Z" />
+  </g>
+  <rect x="150" y="660" width="200" height="36" rx="16" fill="#232c56" stroke="#3d4677" stroke-width="4" />
+  <rect x="1094" y="670" width="184" height="34" rx="15" fill="#232c56" stroke="#3d4677" stroke-width="4" />
+
+  <!-- Floor foreground -->
+  <path d="M0 780 Q800 740 1600 780 L1600 900 L0 900 Z" fill="url(#floorGrad)" opacity="0.9" />
+</svg>

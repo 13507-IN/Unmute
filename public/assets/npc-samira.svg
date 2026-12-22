@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f2f3d" />
+      <stop offset="100%" stop-color="#1c1c44" />
+    </linearGradient>
+    <linearGradient id="hoodie" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1f8f8a" />
+      <stop offset="100%" stop-color="#155e5b" />
+    </linearGradient>
+    <linearGradient id="skin" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#e8b48c" />
+      <stop offset="100%" stop-color="#c48c63" />
+    </linearGradient>
+  </defs>
+  <rect width="240" height="240" rx="28" fill="url(#bg)" />
+  <circle cx="44" cy="58" r="44" fill="#2dd4bf" opacity="0.18" />
+  <path d="M34 240 Q42 170 120 164 Q198 170 206 240 Z" fill="url(#hoodie)" />
+  <path d="M92 170 Q120 196 148 170" fill="none" stroke="#0d3f3d" stroke-width="7" stroke-linecap="round" />
+  <rect x="103" y="134" width="34" height="40" rx="14" fill="#b97a52" />
+  <ellipse cx="120" cy="106" rx="44" ry="50" fill="url(#skin)" />
+  <path d="M70 112 Q62 44 120 42 Q178 44 170 112 Q164 78 148 70 Q120 84 92 70 Q76 80 70 112 Z" fill="#1f1a20" />
+  <path d="M70 112 Q66 146 78 160 Q84 130 78 106 Z" fill="#1f1a20" />
+  <path d="M170 112 Q174 146 162 160 Q156 130 162 106 Z" fill="#1f1a20" />
+  <circle cx="102" cy="108" r="4.5" fill="#1e293b" />
+  <circle cx="138" cy="108" r="4.5" fill="#1e293b" />
+  <path d="M106 130 Q120 140 134 130" fill="none" stroke="#8b4a35" stroke-width="4.5" stroke-linecap="round" />
+  <path d="M88 96 Q98 90 108 96" fill="none" stroke="#1f1a20" stroke-width="3.5" stroke-linecap="round" />
+  <path d="M132 96 Q142 90 152 96" fill="none" stroke="#1f1a20" stroke-width="3.5" stroke-linecap="round" />
+  <rect x="148" y="186" width="46" height="34" rx="5" fill="#f8fafc" transform="rotate(-8 148 186)" />
+  <line x1="156" y1="198" x2="184" y2="194" stroke="#94a3b8" stroke-width="3" />
+  <line x1="158" y1="208" x2="180" y2="205" stroke="#cbd5e1" stroke-width="3" />
+</svg>
