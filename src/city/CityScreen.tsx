@@ -11,6 +11,13 @@ import {
   GraduationCap,
   Heart,
   Landmark,
+  House,
+  LocateFixed,
+  Minus,
+  Plus,
+  Footprints,
+  FastForward,
+  Waves,
   LockKeyhole,
   Map as MapIcon,
   MapPin,
@@ -50,9 +57,11 @@ import {
 } from './story';
 import '@fontsource-variable/nunito';
 import './city.css';
+import {stopNames, walkingRoute, type Stop} from './streets';
+import type {TownMap} from './renderer';
 
-type Panel = 'talk' | 'journey' | 'people' | 'rewards' | 'done' | Place;
-const pins = { Campus: GraduationCap, Café: Coffee, Studio: Clapperboard, 'City Hall': Landmark };
+type Panel = 'talk' | 'journey' | 'people' | 'rewards' | 'done' | 'travel' | Place;
+const pins = { Campus: GraduationCap, Café: Coffee, Studio: Clapperboard, 'City Hall': Landmark,Home:House,Riverside:Waves };
 const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
 
 function Student() {
@@ -113,6 +122,13 @@ interface Props {
 export function CityScreen({ profile, save, practice, settings, toggleMute, aiAvailable }: Props) {
   const [live, setLive] = useState(false);
   const host = useRef<HTMLDivElement>(null);
+  const map=useRef<TownMap|null>(null);
+  const [ready,setReady]=useState(false);
+  const here:Stop=profile.cityStop && stopNames.includes(profile.cityStop)?profile.cityStop:'Riverside';
+  const [walking,setWalking]=useState<Stop|null>(null);
+  const [meters,setMeters]=useState(0);
+  const latest=useRef(profile);
+  latest.current=profile;
   const [panel, open] = useState<Panel | null>(null);
   const [failed, setFailed] = useState(false);
   const [reward, setReward] = useState({
@@ -133,24 +149,50 @@ export function CityScreen({ profile, save, practice, settings, toggleMute, aiAv
     profile.settings.reducedMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   useEffect(() => {
     if (failed) return;
-    let dispose: (() => void) | undefined;
     let alive = true;
     const fallback = () => {
-      if (alive) setFailed(true);
+      if (alive) {
+        setFailed(true);
+        setReady(false);
+        setWalking(null);
+      }
     };
     import('./renderer')
       .then(({ renderTown }) => {
-        if (alive) dispose = renderTown(host.current!, townStage, reduced, fallback);
+        if(!alive)return;
+        const current=latest.current.cityStop;
+        map.current=renderTown(host.current!,townStage,reduced,fallback,current&&stopNames.includes(current)?current:'Riverside');
+        map.current.guide(storyAt(latest.current.journey??newJourney()).place);
+        setReady(true);
       })
       .catch(fallback);
     return () => {
       alive = false;
-      dispose?.();
+      map.current?.dispose();
+      map.current=null;
     };
   }, [failed, townStage, reduced]);
-  function talk() {
-    save(beginStory(profile));
-    open('talk');
+  useEffect(()=>map.current?.guide(story.place),[story.place]);
+  function visit(to:Stop,action:Panel|null=null){
+    if(walking)return;
+    open(null);
+    function arrive(){
+      const next={...latest.current,cityStop:to};
+      save(action==='talk'?beginStory(next):next);
+      setWalking(null);
+      open(action);
+    }
+    if(!map.current || to===here){
+      map.current?.center();
+      arrive();
+      return;
+    }
+    setMeters(Math.ceil(walkingRoute(here,to).length*2));
+    setWalking(to);
+    map.current.travel(to,setMeters,arrive);
+  }
+  function talk(){
+    visit(story.place,'talk');
   }
   const close = () => open(null);
   const people = Object.keys(residents) as Resident[];
@@ -226,18 +268,20 @@ export function CityScreen({ profile, save, practice, settings, toggleMute, aiAv
         </div>
       </header>
 
-      {places.map((place) => {
+      {stopNames.map((place) => {
         const Icon = pins[place];
         const active = story.place === place;
-        const locked =
-          !active && progress.chapter < { Campus: 0, Café: 1, Studio: 4, 'City Hall': 8 }[place];
+        const locked = !active && progress.chapter < { Campus: 0, Café: 1, Studio: 4, 'City Hall': 8, Home:0,Riverside:0 }[place];
+        const scenic=place==='Home'||place==='Riverside';
         return (
           <button
             key={place}
             data-place={place}
             data-active={active}
             className="town-pin"
-            onClick={() => (active ? talk() : open(place))}
+            disabled={!!walking}
+            title={here===place?'You are here':'Walk to '+place}
+            onClick={() => visit(place,active?'talk':scenic?null:place)}
           >
             <span>
               <Icon size={20} />
@@ -252,7 +296,19 @@ export function CityScreen({ profile, save, practice, settings, toggleMute, aiAv
         );
       })}
 
-      <section className="quest town-paper">
+      <aside className="town-tools" aria-label="Map controls">
+        <button className="town-paper route-list" disabled={!!walking} onClick={()=>open('travel')}><Footprints size={21}/>Travel</button>
+        {ready&&<div className="town-paper">
+          <button disabled={!!walking} aria-label="Zoom in" title="Zoom in (+)" onClick={()=>map.current?.magnify(1.25)}><Plus/></button>
+          <button disabled={!!walking} aria-label="Zoom out" title="Zoom out (−)" onClick={()=>map.current?.magnify(.8)}><Minus/></button>
+          <button aria-label="Center on player" title="Center on player (Home)" disabled={!!walking} onClick={()=>map.current?.center()}><LocateFixed/></button>
+        </div>}
+      </aside>
+      {walking?<section className="quest town-paper walk-progress">
+        <h2>Walking to {walking}</h2>
+        <p>{meters} m left</p>
+        <button className="town-cta" onClick={()=>map.current?.finish()}><FastForward/>Skip walk</button>
+      </section>:<section className="quest town-paper">
         <div className="quest-meta">
           <span>
             <Star size={16} fill="#ffbd32" /> Main quest
@@ -262,12 +318,11 @@ export function CityScreen({ profile, save, practice, settings, toggleMute, aiAv
         <h2>{story.title}</h2>
         <p>{story.task}</p>
         <button className="town-cta" onClick={talk}>
-          <MessageCircle size={20} />
-          {progress.started ? 'Continue with ' : 'Talk to '}
-          {story.npc}
+          {here!==story.place?<><Footprints size={20}/>Walk to {story.place} · {Math.ceil(walkingRoute(here,story.place).length*2)} m</>:<><MessageCircle size={20} />
+          {progress.started ? 'Continue with ' : 'Talk to '}{story.npc}</>}
           <ArrowRight size={21} />
         </button>
-      </section>
+      </section>}
       <nav className="town-dock town-paper" aria-label="Game menu">
         <button onClick={() => open('journey')}>
           <MapIcon fill="#78c9ab" />
@@ -287,6 +342,17 @@ export function CityScreen({ profile, save, practice, settings, toggleMute, aiAv
         </button>
       </nav>
 
+      {panel==='travel'&&<Overlay title="Travel around Echo City" close={close}>
+        <p>You're at {here}. Pick a stop to walk there. The gold trail leads to your next conversation.</p>
+        {stopNames.map(stop=>{
+          const Pin=pins[stop];
+          return <button key={stop} className="town-row town-stop" onClick={()=>visit(stop)}>
+            <Pin/><div><b>{stop}</b>{story.place===stop&&<small>Current quest · {story.npc}</small>}</div>
+            {stop===here?'Here':Math.ceil(walkingRoute(here,stop).length*2)+' m'}<ChevronRight size={17}/>
+          </button>;
+        })}
+        <p className="town-tip">{failed?'3D unavailable. Choose a stop for instant travel.':'Drag or use the arrow keys to pan. Use + and − to zoom. Press Home to find your character.'}</p>
+      </Overlay>}
       {panel === 'talk' && (
         <Conversation
           profile={profile}
@@ -388,7 +454,7 @@ export function CityScreen({ profile, save, practice, settings, toggleMute, aiAv
               {i === level && <strong>You</strong>}
             </div>
           ))}
-          <button className="town-cta" onClick={talk}>
+          <button disabled={!!walking} className="town-cta" onClick={talk}>
             {story.title}
             <ArrowRight />
           </button>
