@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { HomeScreen } from './components/HomeScreen';
+import { CityScreen } from './city/CityScreen';
 import { JournalSettingsScreen } from './components/JournalSettingsScreen';
 import { MissionSceneScreen } from './components/MissionSceneScreen';
 import { OnboardingScreen } from './components/OnboardingScreen';
@@ -13,6 +13,7 @@ import {
   markMissionCompleted,
   recordSessionSummary,
   resetProfile,
+  saveProfile,
   unlockAchievement,
   updateProfilePreferences,
 } from './engine/storage';
@@ -214,7 +215,7 @@ export function App() {
 
   return (
     <div data-reduced-motion={profile.settings.reducedMotion} className="min-h-screen bg-[#0B0F1A] text-slate-100 flex flex-col">
-      {view !== 'mission' && (
+      {view !== 'mission' && view !== 'home' && (
         <TopNav
           currentView={view}
           profile={profile}
@@ -226,11 +227,13 @@ export function App() {
 
       <div className="flex-1">
         {view === 'home' && (
-          <HomeScreen
+          <CityScreen
             profile={profile}
-            onPlayNow={() => setView('map')}
-            onSetup={() => setView('onboarding')}
-            onNavigate={setView}
+            aiAvailable={health.aiAvailable}
+            save={(updated) => { saveProfile(updated); setProfile(updated); }}
+            practice={() => setView('map')}
+            settings={() => setView('journal')}
+            toggleMute={handleToggleMute}
           />
         )}
 
