@@ -1,4 +1,5 @@
 import { cafeSpeaker } from '../../src/data/cafeStory';
+import { cityMission, newJourney, storyAt } from '../../src/city/story';
 import { interviewSpeaker } from '../../src/data/interviewStory';
 import { MISSIONS } from '../../src/data/missions';
 import { spotlightSpeaker } from '../../src/data/spotlightStory';
@@ -230,12 +231,20 @@ export async function handleDialogue(
     return { status: 400, data: { error: 'Missing required fields: sessionId, missionId, state, turnId, transcript' } };
   }
 
-  const mission = MISSIONS[req.missionId];
+  const cityId = typeof req.missionId === 'string' && /^city_\d{1,12}$/.test(req.missionId);
+  const city = cityId ? {
+    ...newJourney(), chapter: Number(req.missionId.slice(5)),
+    focus: req.selectedTopic === 'music' ? 'music' as const : 'art' as const,
+  } : null;
+  if (city && (!['OPEN', 'FOLLOW_UP'].includes(req.state) || req.transcript.length > 600)) {
+    return { status: 400, data: { error: 'Invalid city turn' } };
+  }
+  const mission = city ? cityMission(city) : MISSIONS[req.missionId];
   if (!mission) {
     return { status: 404, data: { error: `Unknown mission: ${req.missionId}` } };
   }
 
-  const cacheKey = `${req.sessionId}:${req.turnId}`;
+  const cacheKey = `${req.missionId}:${req.sessionId}:${req.turnId}`;
   const cached = IDEMPOTENCY_CACHE.get(cacheKey);
   if (cached) {
     return { status: 200, data: cached };
@@ -246,7 +255,7 @@ export async function handleDialogue(
   }
 
   const transcript = req.transcript.slice(0, MAX_TRANSCRIPT_CHARS).trim();
-  const objectiveFlags = req.objectiveFlags ?? {};
+  const objectiveFlags = city ? { OPENED: req.state === 'FOLLOW_UP' } : req.objectiveFlags ?? {};
 
   // Distress / stop cue always overrides immediately without calling external LLM
   if (isDistressOrStopCue(transcript)) {
@@ -263,6 +272,10 @@ export async function handleDialogue(
     return { status: 200, data: safeRes };
   }
 
+  // City AI can rephrase an earned beat only. The game never consumes model state or rewards.
+  if (city && !storyAt(city).beats[req.state === 'OPEN' ? 0 : 1].match.test(transcript)) {
+    return { status: 400, data: { error: 'Unmatched city objective' } };
+  }
   const scripted = evaluateScriptedTurn({
     mission,
     currentState: req.state,
@@ -278,8 +291,8 @@ export async function handleDialogue(
     const isInterview = mission.id === 'the_interview';
     const isSpotlight = mission.id === 'the_spotlight';
     const currentState: string = req.state;
-    const speakerFor = isCafe ? cafeSpeaker : isInterview ? interviewSpeaker : spotlightSpeaker;
-    const storyMission = isCafe || isInterview || isSpotlight;
+    const speakerFor = city ? () => mission.npcConfig.name : isCafe ? cafeSpeaker : isInterview ? interviewSpeaker : spotlightSpeaker;
+    const storyMission = !!city || isCafe || isInterview || isSpotlight;
     const earnedStep = scripted.proposedTransition !== currentState;
     const allowed = mission.allowedTransitions[currentState] ?? [currentState];
     // An attempted objective already recognised by the mission engine must get credit.
@@ -301,7 +314,7 @@ export async function handleDialogue(
           'Return JSON with npcText and proposedTransition (the exact stage string).',
         ].join('\n')
       : buildDialogueSystemPrompt(mission, currentState, objectiveFlags, req.selectedTopic);
-    const recentTurns = Array.isArray(req.recentTurns) ? req.recentTurns.slice(-6) : [];
+    const recentTurns = !city && Array.isArray(req.recentTurns) ? req.recentTurns.slice(-6) : [];
     const userPayload = JSON.stringify({
       storyBeat: storyMission ? scripted.npcText : undefined,
       nextGoals: storyMission ? choices.map(stage => ({
@@ -320,9 +333,10 @@ export async function handleDialogue(
 
     const llmOut = await callLlmJson(systemPrompt, userPayload, env, storyMission ? choices : undefined);
     if (llmOut && typeof llmOut.npcText === 'string' && llmOut.npcText.trim()) {
-      if (isCafe || isInterview || isSpotlight) {
+      if (storyMission) {
         const next = llmOut.proposedTransition;
-        if (typeof next !== 'string' || !choices.includes(next)) {
+        if (typeof next !== 'string' || !choices.includes(next) ||
+            (city && (next !== scripted.proposedTransition || llmOut.npcText.length > 420))) {
           IDEMPOTENCY_CACHE.set(cacheKey, scripted);
           return { status: 200, data: scripted };
         }
