@@ -45,6 +45,8 @@ import { playMissionCompleteSfx, playObjectiveSfx } from '../utils/soundEffects'
 import { beginStory, playStoryTurn, techniques } from './journey';
 import {
   cityMission,
+  playedTurns,
+  stateFor,
   mayor,
   newJourney,
   places,
@@ -59,6 +61,7 @@ import '@fontsource-variable/nunito';
 import './city.css';
 import { stopNames, walkingRoute, type Stop } from './streets';
 import type { TownMap } from './renderer';
+import { homes } from './home';
 
 type Panel = 'talk' | 'journey' | 'people' | 'rewards' | 'done' | 'travel' | Place;
 const pins = {
@@ -134,6 +137,7 @@ export function CityScreen({ profile, save, practice, settings, toggleMute, aiAv
   const here: Stop =
     profile.cityStop && stopNames.includes(profile.cityStop) ? profile.cityStop : 'Riverside';
   const [walking, setWalking] = useState<Stop | null>(null);
+  const [touring, setTouring] = useState(here === 'Home');
   const [meters, setMeters] = useState(0);
   const latest = useRef(profile);
   latest.current = profile;
@@ -150,6 +154,7 @@ export function CityScreen({ profile, save, practice, settings, toggleMute, aiAv
   });
   const progress = profile.journey ?? newJourney();
   const level = Math.min(progress.chapter, mayor);
+  const home = homes[level];
   const townStage = level >= mayor ? mayor : level >= 5 ? 5 : level >= 3 ? 3 : 0;
   const story = storyAt(progress);
   const muted = !profile.settings.sfxVolume && !profile.settings.voiceVolume;
@@ -176,7 +181,10 @@ export function CityScreen({ profile, save, practice, settings, toggleMute, aiAv
           fallback,
           current && stopNames.includes(current) ? current : 'Riverside',
         );
-        map.current.guide(storyAt(latest.current.journey ?? newJourney()).place);
+        const saved = latest.current.journey ?? newJourney();
+        map.current.upgrade(Math.min(saved.chapter, mayor));
+        map.current.guide(storyAt(saved).place);
+        map.current.viewHome(current === 'Home');
         setReady(true);
       })
       .catch(fallback);
@@ -187,13 +195,20 @@ export function CityScreen({ profile, save, practice, settings, toggleMute, aiAv
     };
   }, [failed, townStage, reduced]);
   useEffect(() => map.current?.guide(story.place), [story.place]);
+  useEffect(() => map.current?.upgrade(level), [level]);
+  function tour(enabled: boolean) {
+    setTouring(enabled);
+    map.current?.viewHome(enabled);
+  }
   function visit(to: Stop, action: Panel | null = null) {
     if (walking) return;
     open(null);
+    if (touring) tour(false);
     function arrive() {
       const next = { ...latest.current, cityStop: to };
       save(action === 'talk' ? beginStory(next) : next);
       setWalking(null);
+      if (to === 'Home') tour(true);
       open(action);
     }
     if (!map.current || to === here) {
@@ -231,7 +246,10 @@ export function CityScreen({ profile, save, practice, settings, toggleMute, aiAv
               <i
                 style={{
                   width:
-                    (level === mayor ? 100 : ((level + (progress.first ? 0.5 : 0)) / mayor) * 100) + '%',
+                    (level === mayor
+                      ? 100
+                      : ((level + playedTurns(progress).length / story.beats.length) / mayor) * 100) +
+                    '%',
                 }}
               />
             </span>
@@ -302,7 +320,7 @@ export function CityScreen({ profile, save, practice, settings, toggleMute, aiAv
           >
             <span>
               <Icon size={20} />
-              {place}
+              {place === 'Home' ? 'My home' : place}
               {active ? (
                 <span className="town-alert">!</span>
               ) : locked ? (
@@ -354,6 +372,30 @@ export function CityScreen({ profile, save, practice, settings, toggleMute, aiAv
           <button className="town-cta" onClick={() => map.current?.finish()}>
             <FastForward />
             Skip walk
+          </button>
+        </section>
+      ) : touring ? (
+        <section className="quest town-paper home-card" aria-label="My home">
+          <div className="quest-meta">
+            <span>
+              <House size={16} /> My home
+            </span>
+            Lv. {level + 1} / {homes.length}
+          </div>
+          <h2>{home.name}</h2>
+          <p>{home.addition}</p>
+          <div className="home-levels" aria-hidden="true">
+            {homes.map((item, i) => (
+              <i key={item.name} data-earned={i <= level} />
+            ))}
+          </div>
+          <small>
+            {level < mayor
+              ? 'Next at ' + roles[level + 1] + ' · ' + homes[level + 1].addition
+              : 'All nine home upgrades earned.'}
+          </small>
+          <button className="town-cta" onClick={() => tour(false)}>
+            Back to map <ArrowRight size={20} />
           </button>
         </section>
       ) : (
@@ -413,7 +455,12 @@ export function CityScreen({ profile, save, practice, settings, toggleMute, aiAv
               <button key={stop} className="town-row town-stop" onClick={() => visit(stop)}>
                 <Pin />
                 <div>
-                  <b>{stop}</b>
+                  <b>{stop === 'Home' ? 'My home' : stop}</b>
+                  {stop === 'Home' && (
+                    <small>
+                      {home.name} · Lv. {level + 1}
+                    </small>
+                  )}
                   {story.place === stop && <small>Current quest · {story.npc}</small>}
                 </div>
                 {stop === here ? 'Here' : Math.ceil(walkingRoute(here, stop).length * 2) + ' m'}
@@ -441,7 +488,7 @@ export function CityScreen({ profile, save, practice, settings, toggleMute, aiAv
             setReward({
               line,
               skill,
-              achievement: story.beats[1].goal,
+              achievement: story.beats[story.beats.length - 1].goal,
               npc: story.npc,
               bonds: next.bonds[story.npc]! - (progress.bonds[story.npc] ?? 0),
               followers: next.followers - progress.followers,
@@ -490,6 +537,16 @@ export function CityScreen({ profile, save, practice, settings, toggleMute, aiAv
               <small>+50 XP for starting · +50 XP for finishing</small>
             </div>
           </div>
+          {progress.chapter <= mayor && (
+            <button className="town-row town-stop home-reward" onClick={() => visit('Home')}>
+              <House />
+              <div>
+                <b>Home upgraded · {home.name}</b>
+                <small>{home.addition} Visit home</small>
+              </div>
+              <ChevronRight />
+            </button>
+          )}
           {reward.bonds > 1 && (
             <p>
               <strong>{reward.skill || 'Conversation bonus'}</strong> · {reward.bonds - 1} extra bond{' '}
@@ -524,6 +581,9 @@ export function CityScreen({ profile, save, practice, settings, toggleMute, aiAv
                 <b>{name}</b>
                 <small>
                   {i === mayor ? 'Ongoing council requests' : storyAt({ ...progress, chapter: i }).title}
+                </small>
+                <small>
+                  <House size={12} className="inline" /> {homes[i].name}
                 </small>
               </div>
               {i === level && <strong>You</strong>}
@@ -666,8 +726,9 @@ function Conversation({ profile, save, close, finish, aiAvailable, live, setLive
     micError,
     setMicError,
   } = useSpeechIO(profile.settings);
-  const beat = story.beats[p.first ? 1 : 0];
-  const line = aiLine || (p.first ? story.reply : story.opening);
+  const index = playedTurns(p).length;
+  const beat = story.beats[index];
+  const line = aiLine || story.prompts[index];
   function insert(value: string) {
     edit(value.slice(0, 600));
     setNote('');
@@ -677,7 +738,7 @@ function Conversation({ profile, save, close, finish, aiAvailable, live, setLive
     if (isListening || !draft.trim() || pending.current) return;
     const result = playStoryTurn(profile, p, draft);
     stopSpeaking();
-    if (result.type === 'hint') return insert(result.text);
+    if (result.type === 'hint') return beat.hint ? setNote(result.text) : insert(result.text);
     if (result.type === 'pause') {
       pause(true);
       edit('');
@@ -692,7 +753,7 @@ function Conversation({ profile, save, close, finish, aiAvailable, live, setLive
       pending.current = controller;
       setWaiting(true);
       const mission = cityMission(p);
-      const state = p.first ? 'FOLLOW_UP' : 'OPEN';
+      const state = stateFor(index);
       const turnId = newTurnId();
       try {
         const { response } = await sendDialogueTurn({
@@ -758,7 +819,8 @@ function Conversation({ profile, save, close, finish, aiAvailable, live, setLive
       ) : (
         <>
           <div className="town-label">
-            {story.place} · {aiLine ? 'Live AI' : 'Scripted practice'} · {p.first ? 2 : 1}/2
+            {story.place} · {aiLine ? 'Live AI' : 'Scripted practice'} · {index + 1}/{story.beats.length}
+            {beat.prompt && <span className="challenge-tag">Challenge</span>}
           </div>
           <div className="town-person" aria-live="polite">
             <img src={portrait(story.npc)} alt="" />
@@ -781,11 +843,22 @@ function Conversation({ profile, save, close, finish, aiAvailable, live, setLive
               <Sparkles size={18} />
               {beat.goal}
             </label>
-            <small className="town-bonus">
-              Optional ·{' '}
-              {techniques[p.first ? (p.chapter === 0 ? 0 : 3) : p.chapter % 2 === 0 ? 1 : 0].tip} for +1
-              bond.
-            </small>
+            {beat.requirements ? (
+              <ul className="challenge-goals">
+                {beat.requirements.map(([label, match]) => (
+                  <li key={label} data-met={match.test(draft)}>
+                    {match.test(draft) ? <Check size={14} /> : <span aria-hidden="true">○</span>}
+                    {label}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <small className="town-bonus">
+                Optional ·{' '}
+                {techniques[index ? (p.chapter === 0 ? 0 : 3) : p.chapter % 2 === 0 ? 1 : 0].tip} for +1
+                bond.
+              </small>
+            )}
             <textarea
               id="town-reply"
               ref={input}
@@ -802,11 +875,14 @@ function Conversation({ profile, save, close, finish, aiAvailable, live, setLive
               }}
             />
             <div className="town-options">
-              <button disabled={isListening} onClick={() => insert(beat.example)}>
+              <button
+                disabled={isListening}
+                onClick={() => (beat.hint ? setNote(beat.hint) : insert(beat.example))}
+              >
                 <CircleHelp size={16} />
-                Use example
+                {beat.hint ? 'Get a hint' : 'Use example'}
               </button>
-              {p.chapter === 0 && p.first && (
+              {p.chapter === 0 && index === 1 && (
                 <button onClick={() => insert('I like music! What do you play?')}>Music example</button>
               )}
               {isSupported && (

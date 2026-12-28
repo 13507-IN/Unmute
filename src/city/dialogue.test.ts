@@ -11,6 +11,40 @@ const turn = {
 
 afterEach(() => vi.unstubAllGlobals());
 describe('city dialogue adapter', () => {
+  it('requires every part of a later challenge and only completes the final step', async () => {
+    const request = {
+      ...turn,
+      missionId: 'city_6',
+      state: 'CHALLENGE_1',
+      turnId: 'boundary',
+      transcript: 'We keep final say.',
+    };
+    expect((await handleDialogue(request, {})).status).toBe(400);
+    expect(
+      (
+        await handleDialogue(
+          { ...request, transcript: 'We keep final say because viewers trust our work.' },
+          {},
+        )
+      ).data,
+    ).toMatchObject({ completed: false, proposedTransition: 'CHALLENGE_2' });
+    expect(
+      (
+        await handleDialogue(
+          {
+            ...request,
+            state: 'CHALLENGE_2',
+            turnId: 'report',
+            transcript: 'Our team will post results on Friday.',
+          },
+          {},
+        )
+      ).data,
+    ).toMatchObject({ completed: true, proposedTransition: 'RESOLUTION' });
+    expect((await handleDialogue({ ...request, state: 'CHALLENGE_3', turnId: 'bad' }, {})).status).toBe(
+      400,
+    );
+  });
   it('does not need credentials and does not trust client objective flags', async () => {
     const { data } = await handleDialogue({ ...turn, objectiveFlags: { RESPONDED: true } }, {});
     expect(data).toMatchObject({

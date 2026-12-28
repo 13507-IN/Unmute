@@ -87,5 +87,9 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   return {
     plugins: [react(), tailwindcss(), unmuteApiPlugin(env)],
+    build: {
+      // Keep the 3D engine cacheable across changes to streets and scenery.
+      rollupOptions: { output: { manualChunks: { three: ['three'] } } },
+    },
   };
 });

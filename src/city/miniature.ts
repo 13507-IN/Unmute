@@ -373,7 +373,126 @@ export function miniature(scene: T.Scene, level: number) {
     box(wood, x + 1.27, 0.54, z + 3.45, 0.08, 0.9, 0.08);
     box(red, x + 1.27, 1.05, z + 3.45, 0.39, 0.3, 0.5);
   }
-  cottage(-15, 20, 1);
+
+  // The player's lot has its own batches so a promotion never regenerates the neighborhood.
+  function playerHouse(rank: number) {
+    offset(-15, 20);
+    const wall = rank >= 7 ? 0xffe8bc : 0xffbc72;
+    const roof = rank >= 7 ? 0x265773 : 0x177e83;
+    const second = rank >= 4;
+    const height = second ? 4.26 : 2.35;
+    box(cream, 0, 0.01, 0.4, 8.9, 0.11, 7.56);
+    box(0xa6cf57, 0, 0.07, 0.4, 8.7, 0.06, 7.4);
+    shade(0, 0.42, 10, 7, 0.119);
+    box(wall, 0, height / 2, 0, 4.26, height, 3.65);
+    windows(2.13, 1.22, 0, 3.5, 2, true);
+    for (const s of [-1, 1]) {
+      windows(s * 1.35, 1.27, 1.825, 1.25, 1);
+      box(white, s * 2.04, height / 2, 1.83, 0.16, height, 0.14);
+      box(teal, s * 1.84, 1.25, 1.91, 0.17, 1.13, 0.09);
+      box(teal, s * 0.86, 1.25, 1.91, 0.17, 1.13, 0.09);
+    }
+    if (second) {
+      box(white, 0, 2.28, 0, 4.53, 0.19, 3.94);
+      windows(0, 3.29, 1.83, 4.1, 3);
+      windows(2.13, 3.29, 0, 3.63, 2, true);
+    }
+    box(cream, 0, height, 0, 4.61, 0.25, 3.98);
+    put('cap', roof, 0, height + 0.62, 0, 6.85, 1.12, 5.98);
+    box(roof, 0, height + 1.18, 0, 3.1, 0.1, 2.73);
+    box(red, -1.38, height + 1.12, -0.78, 0.49, 1.24, 0.53);
+    box(white, -1.38, height + 1.79, -0.78, 0.61, 0.14, 0.67);
+    box(white, 0, 1, 1.89, 1.3, 2, 0.2);
+    box(0xaa4436, 0, 1, 2, 1, 1.83, 0.1);
+    box(0x88d6dd, 0, 1.45, 2.06, 0.61, 0.49, 0.05);
+    put('round', gold, 0.32, 0.88, 2.11, 0.13, 0.13, 0.13);
+    for (let i = 0; i < 5; i++) box(cream, 0, 0.12, 2.29 + i * 0.44, 1.41, 0.085, 0.398);
+    box(wood, 1.19, 0.57, 3.95, 0.1, 1, 0.12);
+    box(red, 1.19, 1.07, 3.95, 0.46, 0.36, 0.55);
+    box(white, 1.19, 1.13, 4.24, 0.28, 0.05, 0.025);
+
+    for (const s of [-1, 1]) {
+      // Ground-floor side rooms leave a clear walkway to the street.
+      if ((s === -1 && rank >= 3) || (s === 1 && rank >= 5)) {
+        const x = s * 3;
+        box(wall, x, 1.26, 0.01, 1.89, 2.52, 3.2);
+        box(cream, x, 2.5, 0, 2.04, 0.15, 3.49);
+        put('cap', roof, x, 2.88, 0, 3.13, 0.75, 5.18);
+        box(roof, x, 3.25, 0, 1.43, 0.12, 2.35);
+        if (s < 0) {
+          windows(x, 1.3, 1.61, 1.72, 2);
+          put('box', red, x, 2.13, 1.89, 1.9, 0.13, 0.76, 0.32);
+        } else {
+          box(ink, x, 1.35, 1.63, 1.75, 1.75, 0.14);
+          for (let j = -1; j <= 1; j++) box(0x69bec9, x + j * 0.52, 1.35, 1.73, 0.45, 1.54, 0.08);
+          windows(3.95, 1.31, 0, 3, 2, true);
+          box(red, x, 2.21, 1.81, 0.65, 0.3, 0.1);
+          put('spire', white, x, 2.21, 1.89, 0.24, 0.2, 0.24, 0, 0, -Math.PI / 2);
+        }
+      } else {
+        disk(wood, s * 3.19, 0.88, -0.54, 0.23, 1.6);
+        for (let j = 0; j < 3; j++)
+          put(
+            'bush',
+            j === 0 ? 0x398758 : 0x73ac41,
+            s * 3.19,
+            1.48 + j * 0.53,
+            -0.54,
+            1.68 - 0.31 * j,
+            1.48,
+            1.68 - 0.31 * j,
+            0,
+            j,
+            0,
+            'foliage',
+          );
+      }
+      if (rank >= 1) {
+        for (let j = 0; j < 9; j++) {
+          const x = s * (1.58 + j * 0.33);
+          box(white, x, 0.44, 4, 0.16, 0.69, 0.12);
+          put('peak', white, x, 0.85, 4, 0.16, 0.14, 0.12);
+          put('bush', 0x429f67, x, 0.39, 3.39, 0.51, 0.58, 0.68);
+          put('round', j % 2 ? 0xff7487 : gold, x, 0.71, 3.39, 0.24, 0.28, 0.27);
+        }
+        box(white, 2.91 * s, 0.55, 4, 2.89, 0.13, 0.13);
+      }
+      if (rank >= 2) {
+        const post = rank >= 7 ? 3.58 : 1.91;
+        disk(white, s * post, 1.19, 2.76, rank >= 7 ? 0.31 : 0.16, 2.15);
+        disk(gold, s * post, 2.14, 2.76, 0.37, 0.13);
+        box(wood, s * 1.33, 0.55, 2.36, 0.88, 0.16, 0.51);
+        box(wood, s * 1.33, 0.75, 2.13, 0.88, 0.55, 0.13);
+      }
+      if (rank >= 8) {
+        lamp(s * 3.88, 3.51);
+        box(red, s * 2.02, 3.41, 1.96, 0.47, 1.54, 0.14);
+        put('box', gold, s * 2.02, 3.45, 2.055, 0.25, 0.25, 0.05, 0, 0, Math.PI / 4);
+      }
+    }
+    if (rank >= 2) {
+      const span = rank >= 7 ? 7.95 : 4.41;
+      box(cream, 0, 0.16, 2.42, span, 0.14, 1.43);
+      box(rank >= 7 ? gold : teal, 0, 2.21, 2.34, span, 0.2, 1.3);
+    }
+    if (rank >= 6) {
+      box(white, 0, 2.36, 2.41, 4.4, 0.15, 1.34);
+      for (let j = -7; j <= 7; j++) box(ink, j * 0.295, 2.74, 3.02, 0.05, 0.73, 0.05);
+      box(gold, 0, 3.1, 3.02, 4.36, 0.09, 0.095);
+      disk(ink, 3, 3.75, 0, 0.065, 1.03);
+      put('round', white, 3, 4.21, 0, 1.07, 0.21, 1.05, 0.6, 0, -0.44);
+    }
+    if (rank >= mayor) {
+      disk(white, 0, 5.72, 0, 2.58, 0.81);
+      disk(gold, 0, 6.08, 0, 2.87, 0.19);
+      put('round', 0x2dac9f, 0, 6.15, 0, 2.78, 2.43, 2.78);
+      disk(gold, 0, 7.94, 0, 0.09, 1.38);
+      box(red, 0.55, 8.34, 0, 1.06, 0.67, 0.055);
+      put('box', gold, 0.51, 8.34, 0.04, 0.32, 0.32, 0.05, 0, 0, Math.PI / 4);
+    }
+    offset(0, 0);
+  }
+
   cottage(-4.75, 20, 3);
   cottage(4.27, 20, 2);
   let index = 4;
@@ -466,16 +585,30 @@ export function miniature(scene: T.Scene, level: number) {
       disk(gold, x, 2.65, -12.83, 0.08, 5.3);
       box(red, x + 0.56, 4.8, -12.83, 1.12, 0.72, 0.05);
     }
-  for (const { shape, paint, pieces } of batches.values()) {
-    const batch = new T.InstancedMesh(shapes[shape], mat[paint], pieces.length);
-    pieces.forEach(({ matrix, color }, i) => {
-      batch.setMatrixAt(i, matrix);
-      batch.setColorAt(i, new T.Color(color));
-    });
-    batch.castShadow = paint === 'finish' || paint === 'foliage';
-    batch.receiveShadow = paint !== 'shade';
-    items.push(batch);
-    scene.add(batch);
+  function flushBatches(target: T.InstancedMesh[]) {
+    for (const { shape, paint, pieces } of batches.values()) {
+      const batch = new T.InstancedMesh(shapes[shape], mat[paint], pieces.length);
+      pieces.forEach(({ matrix, color }, i) => {
+        batch.setMatrixAt(i, matrix);
+        batch.setColorAt(i, new T.Color(color));
+      });
+      batch.castShadow = paint === 'finish' || paint === 'foliage';
+      batch.receiveShadow = paint !== 'shade';
+      target.push(batch);
+      scene.add(batch);
+    }
+    batches.clear();
+  }
+  flushBatches(items);
+  const homeMeshes: T.InstancedMesh[] = [];
+  function upgrade(rank: number) {
+    for (const mesh of homeMeshes) {
+      scene.remove(mesh);
+      mesh.dispose();
+    }
+    homeMeshes.length = 0;
+    playerHouse(rank);
+    flushBatches(homeMeshes);
   }
 
   // Animated parts share geometry and update only their transforms each frame.
@@ -586,11 +719,13 @@ export function miniature(scene: T.Scene, level: number) {
     return 0xb5ffff;
   });
   return {
+    upgrade,
     update(t: number) {
       mat.clock.value = t;
       animate.forEach((fn) => fn(t));
     },
     dispose() {
+      homeMeshes.forEach((m) => m.dispose());
       items.forEach((m) => m.dispose());
       Object.values(shapes).forEach((g) => g.dispose());
       mat.maps.forEach((m) => m.dispose());

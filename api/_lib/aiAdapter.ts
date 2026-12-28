@@ -1,5 +1,6 @@
 import { cafeSpeaker } from '../../src/data/cafeStory';
-import { cityMission, newJourney, storyAt } from '../../src/city/story';
+import { cityMission, newJourney, stateFor, storyAt } from '../../src/city/story';
+import { missingGoal } from '../../src/city/challenges';
 import { interviewSpeaker } from '../../src/data/interviewStory';
 import { MISSIONS } from '../../src/data/missions';
 import { spotlightSpeaker } from '../../src/data/spotlightStory';
@@ -236,7 +237,9 @@ export async function handleDialogue(
     ...newJourney(), chapter: Number(req.missionId.slice(5)),
     focus: req.selectedTopic === 'music' ? 'music' as const : 'art' as const,
   } : null;
-  if (city && (!['OPEN', 'FOLLOW_UP'].includes(req.state) || req.transcript.length > 600)) {
+  const cityStory = city && storyAt(city);
+  const beatIndex = cityStory?.beats.findIndex((_, i) => stateFor(i) === req.state) ?? -1;
+  if (city && (beatIndex < 0 || req.transcript.length > 600)) {
     return { status: 400, data: { error: 'Invalid city turn' } };
   }
   const mission = city ? cityMission(city) : MISSIONS[req.missionId];
@@ -255,7 +258,9 @@ export async function handleDialogue(
   }
 
   const transcript = req.transcript.slice(0, MAX_TRANSCRIPT_CHARS).trim();
-  const objectiveFlags = city ? { OPENED: req.state === 'FOLLOW_UP' } : req.objectiveFlags ?? {};
+  const objectiveFlags = city
+    ? Object.fromEntries(mission.objectives.slice(0, beatIndex).map(o => [o.tag, true]))
+    : req.objectiveFlags ?? {};
 
   // Distress / stop cue always overrides immediately without calling external LLM
   if (isDistressOrStopCue(transcript)) {
@@ -273,7 +278,7 @@ export async function handleDialogue(
   }
 
   // City AI can rephrase an earned beat only. The game never consumes model state or rewards.
-  if (city && !storyAt(city).beats[req.state === 'OPEN' ? 0 : 1].match.test(transcript)) {
+  if (cityStory && missingGoal(cityStory.beats[beatIndex], transcript)) {
     return { status: 400, data: { error: 'Unmatched city objective' } };
   }
   const scripted = evaluateScriptedTurn({

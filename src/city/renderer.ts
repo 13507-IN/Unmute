@@ -41,6 +41,9 @@ export function renderTown(
   renderer.shadowMap.needsUpdate = true;
   const sky = daylight(scene, lowPower);
   const town = miniature(scene, level);
+  let rank = -1;
+  let touring = false;
+  let mapZoom = 1;
   const student = walker(scene);
   const grade = grading(renderer, lowPower);
   const controls = Array.from(host.parentElement!.querySelectorAll<HTMLElement>('[data-place]'));
@@ -72,7 +75,12 @@ export function renderTown(
   }
   function center() {
     if (trip) return;
-    if (here === 'Riverside') {
+    if (touring) {
+      cx = w <= 760 ? -15 : -17.3;
+      cz = w <= 760 ? 23 : 18;
+      const width = Math.min(72, Math.max(w <= 760 ? 29 : 42, (w / h) * 36));
+      zoom = width / Math.max(15.5, (w / h) * 16.5);
+    } else if (here === 'Riverside') {
       cx = w <= 760 ? -3 : 0;
       cz = w <= 760 ? 10 : 3;
     } else follow(...stops[here]);
@@ -90,7 +98,9 @@ export function renderTown(
     camera.updateMatrixWorld();
     for (const el of controls) {
       const name = el.dataset.place as Stop;
-      const point = new T.Vector3(...pins[name]).project(camera);
+      const point = new T.Vector3(...pins[name]);
+      if (name === 'Home' && rank >= 4) point.y = rank >= 9 ? 7.65 : 5.6;
+      point.project(camera);
       const left = (point.x + 1) * w * 0.5,
         top = (1 - point.y) * h * 0.5;
       const small = w <= 760;
@@ -98,6 +108,7 @@ export function renderTown(
         ? top > h - 249 || top < 142
         : top < 151 || (left < 445 && top > h - 275) || (left > w - 437 && top > h - 129);
       el.style.visibility =
+        touring ||
         obscured ||
         left < 54 ||
         left > w - 58 ||
@@ -248,6 +259,20 @@ export function renderTown(
     center,
     magnify,
     finish,
+    upgrade(next: number) {
+      if (next === rank) return;
+      town.upgrade(next);
+      rank = next;
+      renderer.shadowMap.needsUpdate = true;
+      dirty = true;
+    },
+    viewHome(enabled: boolean) {
+      if (touring === enabled) return;
+      if (enabled) mapZoom = zoom;
+      else zoom = mapZoom;
+      touring = enabled;
+      center();
+    },
     guide(next: Stop) {
       goal = next;
       if (!trip) stand();

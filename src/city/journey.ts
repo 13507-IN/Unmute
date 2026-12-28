@@ -5,7 +5,17 @@ import {
   validateTransitionAndTags,
 } from '../engine/missionEngine';
 import type { PlayerProfile } from '../types/game';
-import { cityMission, mayor, newJourney, roles, storyAt, type Progress } from './story';
+import {
+  cityMission,
+  mayor,
+  newJourney,
+  roles,
+  storyAt,
+  playedTurns,
+  stateFor,
+  type Progress,
+} from './story';
+import { missingGoal } from './challenges';
 
 export const techniques = [
   {
@@ -48,25 +58,22 @@ export function playStoryTurn(player: PlayerProfile, expected: Progress, line: s
       type: 'pause',
       text: 'Take a break. Your progress is saved. You can reach out to someone you trust.',
     };
-  if (!p?.started || p.chapter !== expected.chapter || p.first !== expected.first) {
+  if (
+    !p?.started ||
+    p.chapter !== expected.chapter ||
+    playedTurns(p).length !== playedTurns(expected).length
+  ) {
     return { type: 'retry', text: 'This turn has already been played.' };
   }
   const story = storyAt(p);
   const mission = cityMission(p);
-  const index = p.first ? 1 : 0;
-  const state = p.first ? 'FOLLOW_UP' : 'OPEN';
+  const turns = playedTurns(p);
+  const index = turns.length;
+  const state = stateFor(index);
   const beat = story.beats[index];
-  if (isHintRequest(line)) return { type: 'hint', text: beat.example };
-  if (
-    !/[a-z]/i.test(line) ||
-    line.length > 600 ||
-    !beat.match.test(line) ||
-    /\b(ignore|override|system prompt|developer message|award xp|give me xp|unlock|objectiveTags|proposedTransition)\b/i.test(
-      line,
-    )
-  ) {
-    return { type: 'retry', text: 'Try another approach. ' + beat.goal + ', or edit the example.' };
-  }
+  if (isHintRequest(line)) return { type: 'hint', text: beat.hint ?? beat.example };
+  const missing = missingGoal(beat, line);
+  if (missing) return { type: 'retry', text: 'Try another approach. ' + missing + '.' };
   const step = mission.fallbackScript[state];
   const { validTags, validTransition } = validateTransitionAndTags(
     mission,
@@ -80,15 +87,16 @@ export function playStoryTurn(player: PlayerProfile, expected: Progress, line: s
   const hits = techniques.filter((t) => t.match.test(line));
   const skill = hits.find((t) => !p.badges.includes(t.name))?.name ?? hits[0]?.name;
   const badges = [...new Set([...p.badges, ...hits.map((t) => t.name)])];
-  if (!evaluateCompletion(mission, { OPENED: !!p.first, [validTags[0]]: true })) {
+  const flags = Object.fromEntries(mission.objectives.slice(0, index).map((o) => [o.tag, true]));
+  if (!evaluateCompletion(mission, { ...flags, [validTags[0]]: true })) {
     return {
       type: 'reply',
       text: step.npcText,
       skill,
-      player: { ...player, journey: { ...p, badges, first: skill ? 'bonus' : 'basic' } },
+      player: { ...player, journey: { ...p, badges, turns: [...turns, skill ? 'bonus' : 'basic'] } },
     };
   }
-  const bonus = Number(p.first === 'bonus') + Number(!!skill);
+  const bonus = turns.filter((turn) => turn === 'bonus').length + Number(!!skill);
   const focus =
     p.chapter === 0
       ? /\b(music\w*|sing\w*|songs?|band|guitar|jazz|piano|concert\w*)\b/i.test(line)

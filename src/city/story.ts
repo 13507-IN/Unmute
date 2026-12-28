@@ -1,3 +1,4 @@
+import { extraBeats, type Beat } from './challenges';
 import { MISSIONS } from '../data/missions';
 import type { MissionDefinition } from '../types/game';
 
@@ -35,25 +36,25 @@ export interface Progress {
   badges: string[];
   focus?: 'art' | 'music';
   started?: boolean;
-  first?: 'basic' | 'bonus';
+  first?: 'basic' | 'bonus'; // Legacy two-turn saves
+  turns?: ('basic' | 'bonus')[];
   history: string[];
 }
 export function newJourney(): Progress {
   return { chapter: 0, bonds: {}, members: 0, followers: 0, badges: [], history: [] };
 }
 
-interface Beat {
-  goal: string;
-  example: string;
-  match: RegExp;
+export function playedTurns(progress: Progress) {
+  return progress.turns ?? (progress.first ? [progress.first] : []);
 }
+
 interface Story {
   title: string;
   task: string;
   place: Place;
   npc: Resident;
   opening: string;
-  beats: [Beat, Beat];
+  beats: Beat[];
   reply: string;
   result: string;
   members: number;
@@ -70,7 +71,7 @@ const credit =
 const access =
   /\b(free|accessible|ramp|caption\w*|translate\w*|translations?|subtitles?|everyone|all ages|no cost|no charge|quiet|online|seats?|wheelchair\w*|record\w*|stream\w*|borrow)\b/i;
 
-export function storyAt(progress: Progress): Story {
+function openingStory(progress: Progress): Story {
   const club = progress.focus === 'music' ? 'music' : 'art';
   const project = club === 'music' ? 'open mic' : 'sketch night';
   const stories: Story[] = [
@@ -333,10 +334,36 @@ export function storyAt(progress: Progress): Story {
   };
 }
 
+export function storyAt(progress: Progress) {
+  const story = openingStory(progress);
+  const beats = [...story.beats, ...extraBeats(progress.chapter, mayor)];
+  const prompts = [story.opening, story.reply, ...beats.slice(2).map((beat) => beat.prompt!)];
+  return { ...story, beats, prompts };
+}
+
+export function stateFor(index: number) {
+  return index === 0 ? 'OPEN' : index === 1 ? 'FOLLOW_UP' : 'CHALLENGE_' + (index - 1);
+}
+
 export function cityMission(progress: Progress): MissionDefinition {
   const story = storyAt(progress);
-  const next = ['FOLLOW_UP', 'RESOLUTION'];
-  const tags = ['OPENED', 'RESPONDED'];
+  const tags = story.beats.map((_, i) =>
+    i === 0 ? 'OPENED' : i === 1 ? 'RESPONDED' : 'SOLVED_' + (i - 1),
+  );
+  const fallbackScript: MissionDefinition['fallbackScript'] = {};
+  const allowedTransitions: MissionDefinition['allowedTransitions'] = { RESOLUTION: ['RESOLUTION'] };
+  story.beats.forEach((_, i) => {
+    const state = stateFor(i);
+    const completed = i === story.beats.length - 1;
+    const next = completed ? 'RESOLUTION' : stateFor(i + 1);
+    allowedTransitions[state] = [state, next];
+    fallbackScript[state] = {
+      npcText: story.prompts[i + 1] ?? story.result,
+      objectiveTags: [tags[i]],
+      proposedTransition: next,
+      completed,
+    };
+  });
   return {
     id: 'city_' + progress.chapter,
     chapterId: progress.chapter + 1,
@@ -363,21 +390,13 @@ export function cityMission(progress: Progress): MissionDefinition {
     initialState: 'OPEN',
     openingLine: story.opening,
     objectives: story.beats.map((beat, i) => ({ label: beat.goal, tag: tags[i], required: true })),
-    allowedTransitions: { OPEN: ['OPEN', next[0]], FOLLOW_UP: next, RESOLUTION: ['RESOLUTION'] },
+    allowedTransitions,
     completionRule: { requiredTags: tags },
     difficultyModifiers: MISSIONS.the_stranger.difficultyModifiers,
     hints: story.beats.map((b) => b.goal),
     exampleValidAnswers: story.beats.map((b) => b.example),
     rubric: story.task,
-    fallbackScript: {
-      OPEN: { npcText: story.reply, proposedTransition: next[0], objectiveTags: [tags[0]] },
-      FOLLOW_UP: {
-        npcText: story.result,
-        proposedTransition: next[1],
-        objectiveTags: [tags[1]],
-        completed: true,
-      },
-    },
+    fallbackScript,
   };
 }
 
