@@ -31,11 +31,97 @@
 .town-view,
 .town-view canvas,
 .town:after {
+  pointer-events: none;
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   z-index: -2;
+}
+.town-view canvas {
+  touch-action: none;
+  cursor: grab;
+}
+.town-view canvas:active {
+  cursor: grabbing;
+}
+.town-tools {
+  position: absolute;
+  z-index: 3;
+  top: calc(var(--inset) + 92px);
+  right: var(--inset);
+  display: grid;
+  justify-items: end;
+  gap: 13px;
+}
+.town-tools .route-list {
+  min-height: 44px;
+  padding: 8px 15px;
+  border-radius: 24px;
+  background: #94e4c9;
+}
+.town-tools div {
+  padding: 3px;
+  border-radius: 26px;
+}
+.town-tools div button {
+  width: 40px;
+  height: 41px;
+  border-radius: 50%;
+}
+.town-tools div button:hover,
+.town-panel .town-stop:hover {
+  background: #ffebae;
+}
+.town .town-stop {
+  width: 100%;
+  text-align: left;
+  justify-content: space-between;
+  padding: 12px;
+}
+.town-stop div {
+  flex: 1;
+}
+.town-pin[data-place='Home'] {
+  left: 21%;
+  top: 59%;
+}
+.town-pin[data-place='Riverside'] {
+  left: 48%;
+  top: 54%;
+}
+.town-pin[data-place='Riverside'] > span {
+  font-size: 13px;
+  padding: 6px 10px;
+}
+.town-pin[data-place='Home'] > span {
+  font-size: 13px;
+  padding: 6px 10px;
+}
+.town-pin:disabled {
+  pointer-events: none;
+}
+.town .walk-progress {
+  width: min(94%, 320px);
+}
+@media (max-width: 760px) {
+  .town-tools {
+    top: 106px;
+    right: 10px;
+    gap: 10px;
+  }
+  .town-tools .route-list {
+    padding: 5px 9px;
+    min-height: 36px;
+    font-size: 13px;
+  }
+  .town-tools div button {
+    width: 32px;
+    height: 34px;
+  }
+  .town-tools div svg {
+    width: 18px;
+  }
 }
 .town:after {
   content: '';
