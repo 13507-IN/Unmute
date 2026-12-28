@@ -1,16 +1,27 @@
 import * as T from 'three';
 import { daylight, grading } from './lighting';
 import { miniature } from './miniature';
-import type { Place } from './story';
+import { sampleRoute, stops, walkingRoute, type Route, type Stop } from './streets';
+import { walker } from './walker';
 
-const anchors: Record<Place, number[]> = {
-  Campus: [-7, 1.65, 1.8],
-  Café: [8.55, 3.5, 5.7],
-  Studio: [13, 4.8, 0.6],
-  'City Hall': [2, 3, -7.4],
+const pins: Record<Stop, number[]> = {
+  Campus: [-16.2, 3.75, 0],
+  Café: [14, 4.65, 21.9],
+  Studio: [15, 4.25, -0.4],
+  'City Hall': [0, 1.5, -12.2],
+  Home: [-15, 4.2, 21.3],
+  Riverside: [0, 2.4, 0],
 };
 
-export function renderTown(host: HTMLElement, level: number, still: boolean, failed: () => void) {
+export type TownMap = ReturnType<typeof renderTown>;
+
+export function renderTown(
+  host: HTMLElement,
+  level: number,
+  still: boolean,
+  failed: () => void,
+  initial: Stop,
+) {
   const canvas = document.createElement('canvas');
   const context = canvas.getContext('webgl2', { alpha: false, antialias: false });
   if (!context) throw new Error('WebGL2 unavailable');
@@ -21,78 +32,258 @@ export function renderTown(host: HTMLElement, level: number, still: boolean, fai
     !!(
       info && /swiftshader|llvmpipe|software/i.test(context.getParameter(info.UNMASKED_RENDERER_WEBGL))
     );
-  const camera = new T.OrthographicCamera(-20, 20, 12, -12, 0.1, 130);
+  const camera = new T.OrthographicCamera(-20, 20, 12, -12, 0.1, 205);
   const scene = new T.Scene();
-  scene.fog = new T.Fog(0xffefdc, 65, 92);
+  scene.fog = new T.Fog(0xffefdc, 108, 147);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
   const sky = daylight(scene, lowPower);
   const town = miniature(scene, level);
+  const student = walker(scene);
   const grade = grading(renderer, lowPower);
-  let frame = 0,
+  const controls = Array.from(host.parentElement!.querySelectorAll<HTMLElement>('[data-place]'));
+  let here = initial,
+    goal: Stop = initial;
+  let trip: null | {
+    route: Route;
+    to: Stop;
+    start: number;
+    fromX: number;
+    fromZ: number;
+    zoom: number;
+    duration: number;
+    progress: (n: number) => void;
+    arrived: () => void;
+  } = null;
+  let w = 0,
+    h = 0,
+    zoom = 1,
+    frame = 0,
     last = 0,
-    elapsed = 0;
-  function draw(time: number) {
-    if (!still) frame = requestAnimationFrame(draw);
-    if (
-      document.hidden ||
-      time - last < 1000 / (lowPower ? 14 : 40) ||
-      host.parentElement?.querySelector('dialog[open]')
-    )
-      return;
-    elapsed += Math.min(100, time - last) / 1000;
-    last = time;
-    if (!still) town.update(elapsed);
-    grade.draw(scene, camera, time, !still);
+    elapsed = 0,
+    dirty = true;
+  let cx = 0,
+    cz = 0;
+  function follow(x: number, z: number) {
+    cx = x;
+    cz = z + (w <= 760 ? 3 : -3.5);
   }
-  let size = '';
-  function resize() {
-    const { clientWidth: w, clientHeight: h } = host;
-    if (!w || !h || size === w + 'x' + h) return;
-    size = w + 'x' + h;
-    const mobile = w / h < 0.99;
-    const width = Math.max(mobile ? 23 : 33, Math.min(56, (w / h) * 22));
+  function center() {
+    if (trip) return;
+    if (here === 'Riverside') {
+      cx = w <= 760 ? -3 : 0;
+      cz = w <= 760 ? 10 : 3;
+    } else follow(...stops[here]);
+    dirty = true;
+  }
+  function project() {
+    const width = Math.min(72, Math.max(w <= 760 ? 29 : 42, (w / h) * 36)) / zoom;
     const height = (width * h) / w;
-    const cx = mobile ? 1.25 : 0;
-    camera.position.set(cx + 20, 32, 50);
-    camera.lookAt(cx, 1, 0);
-    if (mobile) camera.position.y -= height * 0.115;
+    cx = T.MathUtils.clamp(cx, -29, 29);
+    cz = T.MathUtils.clamp(cz, -21, 24);
+    camera.position.set(cx + 30, 61, cz + 80);
+    camera.lookAt(cx, 1, cz);
     Object.assign(camera, { left: -width / 2, right: width / 2, top: height / 2, bottom: -height / 2 });
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
-    host.parentElement?.querySelectorAll<HTMLElement>('[data-place]').forEach((el) => {
-      const name = el.dataset.place as Place;
-      const point = new T.Vector3(...anchors[name]).project(camera);
-      const margin = Math.min(w * 0.22, mobile ? 60 : 80);
-      el.style.left = T.MathUtils.clamp((point.x + 1) * w * 0.5, margin, w - margin) + 'px';
-      el.style.top =
-        T.MathUtils.clamp((1 - point.y) * h * 0.5, mobile ? 146 : 156, h - (w <= 760 ? 258 : 104)) +
-        'px';
-    });
-    const ratio = Math.min(devicePixelRatio, 1.6, Math.sqrt((lowPower ? 900000 : 1930000) / (w * h)));
+    for (const el of controls) {
+      const name = el.dataset.place as Stop;
+      const point = new T.Vector3(...pins[name]).project(camera);
+      const left = (point.x + 1) * w * 0.5,
+        top = (1 - point.y) * h * 0.5;
+      const small = w <= 760;
+      const obscured = small
+        ? top > h - 249 || top < 142
+        : top < 151 || (left < 445 && top > h - 275) || (left > w - 437 && top > h - 129);
+      el.style.visibility =
+        obscured ||
+        left < 54 ||
+        left > w - 58 ||
+        (trip && name !== trip.to) ||
+        (name === here && name === 'Riverside')
+          ? 'hidden'
+          : 'visible';
+      el.style.left = left + 'px';
+      el.style.top = top + 'px';
+    }
+    dirty = false;
+  }
+  function stand() {
+    const [x, z] = stops[here];
+    student.pose(x, z, 0.34, 0, elapsed);
+    student.trail(walkingRoute(here, goal));
+  }
+  function finish() {
+    if (!trip) return;
+    const { to, arrived } = trip;
+    zoom = trip.zoom;
+    trip = null;
+    here = to;
+    center();
+    stand();
+    arrived();
+  }
+  function draw(time: number) {
+    frame = requestAnimationFrame(draw);
+    if (
+      document.hidden ||
+      (!dirty &&
+        (still ||
+          time - last < 1000 / (lowPower ? 15 : 40) ||
+          host.parentElement?.querySelector('dialog[open]')))
+    )
+      return;
+    if (!still) elapsed += Math.min(110, time - last) / 1000;
+    last = time;
+    if (trip) {
+      const t = Math.min(1, Math.max(0, (time - trip.start) / trip.duration));
+      const d = trip.route.length * t;
+      const { x, z, yaw } = sampleRoute(trip.route, d);
+      const approach = T.MathUtils.smoothstep(t, 0, 0.21);
+      follow(x, z);
+      cx = T.MathUtils.lerp(trip.fromX, cx, approach);
+      cz = T.MathUtils.lerp(trip.fromZ, cz, approach);
+      zoom = T.MathUtils.lerp(trip.zoom, Math.max(trip.zoom, 1.48), Math.sin(t * Math.PI) ** 2);
+      student.pose(x, z, yaw, d, elapsed);
+      trip.progress(Math.ceil((trip.route.length - d) * 2));
+      dirty = true;
+      if (t >= 1) finish();
+    } else student.pose(...stops[here], 0.34, 0, elapsed);
+    const movingCamera = dirty;
+    if (dirty) project();
+    if (!still) town.update(elapsed);
+    grade.draw(scene, camera, time, !still && !movingCamera);
+  }
+  function resize() {
+    if (!host.clientWidth || !host.clientHeight || (w === host.clientWidth && h === host.clientHeight))
+      return;
+    w = host.clientWidth;
+    h = host.clientHeight;
+    center();
+    const ratio = Math.min(devicePixelRatio, 1.6, Math.sqrt((lowPower ? 850000 : 1930000) / (w * h)));
     const rw = Math.round(w * ratio),
       rh = Math.round(h * ratio);
     renderer.setSize(rw, rh, false);
     grade.resize(rw, rh);
-    grade.draw(scene, camera, performance.now(), false);
+    dirty = true;
   }
-  resize();
-  host.appendChild(canvas);
+  function magnify(factor: number) {
+    if (trip) return;
+    zoom = T.MathUtils.clamp(zoom * factor, 0.82, 2.5);
+    dirty = true;
+  }
+  function pan(dx: number, dy: number) {
+    if (trip) return;
+    const sx = (dx * (camera.right - camera.left)) / w;
+    const sy = (dy * (camera.top - camera.bottom)) / h;
+    const tilt = camera.matrixWorld.elements[9];
+    cx += sx * camera.matrixWorld.elements[0] - (sy * camera.matrixWorld.elements[4]) / (tilt * tilt);
+    cz += sx * camera.matrixWorld.elements[2] - (sy * camera.matrixWorld.elements[6]) / (tilt * tilt);
+    dirty = true;
+  }
+  let drag: PointerEvent | null = null;
+  canvas.onpointerdown = (e) => {
+    if (trip || e.button !== 0) return;
+    canvas.setPointerCapture(e.pointerId);
+    drag = e;
+  };
+  canvas.onpointermove = (e) => {
+    if (!drag || e.pointerId !== drag.pointerId) return;
+    pan(drag.clientX - e.clientX, drag.clientY - e.clientY);
+    drag = e;
+  };
+  canvas.onlostpointercapture = () => {
+    drag = null;
+  };
+  canvas.onwheel = (e) => {
+    e.preventDefault();
+    magnify(Math.exp(-e.deltaY * 0.0012));
+  };
+  function key(e: KeyboardEvent) {
+    if (e.ctrlKey || e.altKey || e.metaKey || host.parentElement?.querySelector('dialog[open]')) return;
+    const step = 58;
+    switch (e.key) {
+      case 'ArrowLeft':
+      case 'a':
+        pan(-step, 0);
+        break;
+      case 'ArrowRight':
+      case 'd':
+        pan(step, 0);
+        break;
+      case 'ArrowDown':
+      case 's':
+        pan(0, step);
+        break;
+      case 'ArrowUp':
+      case 'w':
+        pan(0, -step);
+        break;
+      case '+':
+      case '=':
+        magnify(1.18);
+        break;
+      case '-':
+        magnify(1 / 1.18);
+        break;
+      case 'Home':
+        center();
+        break;
+      default:
+        return;
+    }
+    e.preventDefault();
+  }
+  window.addEventListener('keydown', key);
   canvas.addEventListener('webglcontextlost', failed);
+  host.appendChild(canvas);
   const observer = new ResizeObserver(resize);
   observer.observe(host);
-  if (!still) frame = requestAnimationFrame(draw);
-  return () => {
-    cancelAnimationFrame(frame);
-    observer.disconnect();
-    canvas.removeEventListener('webglcontextlost', failed);
-    canvas.remove();
-    town.dispose();
-    sky();
-    grade.dispose();
-    renderer.dispose();
-    renderer.forceContextLoss();
+  resize();
+  stand();
+  frame = requestAnimationFrame(draw);
+  return {
+    center,
+    magnify,
+    finish,
+    guide(next: Stop) {
+      goal = next;
+      if (!trip) stand();
+      dirty = true;
+    },
+    travel(to: Stop, progress: (n: number) => void, arrived: () => void) {
+      const route = walkingRoute(here, to);
+      if (trip) return;
+      trip = {
+        to,
+        route,
+        start: performance.now(),
+        fromX: cx,
+        fromZ: cz,
+        zoom,
+        duration: Math.min(7400, 1250 + route.length * 106),
+        progress,
+        arrived,
+      };
+      student.trail(route);
+      dirty = true;
+      if (still || !route.length) finish();
+    },
+    dispose() {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      window.removeEventListener('keydown', key);
+      canvas.removeEventListener('webglcontextlost', failed);
+      canvas.remove();
+      for (const el of controls) el.removeAttribute('style');
+      town.dispose();
+      student.dispose();
+      sky();
+      grade.dispose();
+      renderer.dispose();
+      renderer.forceContextLoss();
+    },
   };
 }
