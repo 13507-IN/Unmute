@@ -48,6 +48,7 @@ export type MissionRuntimeState =
   | 'ERROR';
 
 export interface PlayerProfile {
+  journey?: import('../city/story').Progress;
   id: string;
   inputMode: InputMode;
   difficulty: Difficulty;
