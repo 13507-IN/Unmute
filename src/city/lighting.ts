@@ -85,7 +85,20 @@ export function surfaces() {
     roughness: 0.32,
     metalness: 0.12,
   });
-  return { finish, foliage, shade, water, maps: [normalMap, mask, ao] };
+  const clock = { value: 0 };
+  water.onBeforeCompile = (shader) => {
+    shader.uniforms.tide = clock;
+    shader.fragmentShader =
+      'uniform float tide;\n' +
+      shader.fragmentShader.replace(
+        '#include <normal_fragment_maps>',
+        `vec2 swell = vNormalMapUv * vec2(28.,3.);
+       vec3 a = texture2D(normalMap,swell + vec2(.04,.08)*tide).xyz*2.-1.;
+       vec3 b = texture2D(normalMap,swell*1.9 - vec2(.07,.04)*tide).xyz*2.-1.;
+       normal = normalize(tbn*vec3((a.xy+b.xy)*.42,1.));`,
+      );
+  };
+  return { finish, foliage, shade, water, clock, maps: [normalMap, mask, ao] };
 }
 
 // Linear, floating-point equirectangular sky with a high-radiance solar disk.
@@ -117,10 +130,10 @@ export function daylight(scene: T.Scene, lowPower: boolean) {
   scene.background = new T.Color(0xffefdc);
   scene.environmentIntensity = 0.78;
   const key = new T.DirectionalLight(0xffebc0, 2.32);
-  key.position.copy(sun).multiplyScalar(42);
+  key.position.copy(sun).multiplyScalar(72);
   key.castShadow = true;
   key.shadow.mapSize.setScalar(lowPower ? 1024 : 2048);
-  Object.assign(key.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 4, far: 84 });
+  Object.assign(key.shadow.camera, { left: -51, right: 51, top: 51, bottom: -51, near: 4, far: 150 });
   key.shadow.normalBias = 0.032;
   key.shadow.bias = -0.00018;
   scene.add(key);

@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { randomSource, surfaces } from './lighting';
 import { mayor } from './story';
+import { avenues, boulevards, bridges, canal, crossings, pavementHeight } from './streets';
 
 const cream = 0xffebc0,
   white = 0xfff6dc,
@@ -34,6 +35,8 @@ export function miniature(scene: T.Scene, level: number) {
   const scratch = new T.Object3D();
   const animate: Array<(t: number) => void> = [];
   const items: T.InstancedMesh[] = [];
+  let ox = 0,
+    oz = 0;
   function put(
     shape: Shape,
     c: number,
@@ -48,7 +51,10 @@ export function miniature(scene: T.Scene, level: number) {
     rz = 0,
     paint: Paint = 'finish',
   ) {
-    const key = shape + paint;
+    x += ox;
+    z += oz;
+    const key =
+      shape + paint + (w > 10 || d > 10 ? 'base' : Math.floor(x / 18) + ',' + Math.floor(z / 18));
     if (!batches.has(key)) batches.set(key, { shape, paint, pieces: [] });
     scratch.position.set(x, y, z);
     scratch.scale.set(w, h, d);
@@ -160,43 +166,76 @@ export function miniature(scene: T.Scene, level: number) {
     box(cream, x, 2.64, z + 0.18, 2.85, 0.24, 1.03);
   }
 
-  // Canal, embankments, stone paving and a tree-lined tramway.
-  box(stone, 0, -0.68, -12, 85, 1.35, 43);
-  box(lawn, 0, -0.69, 36, 85, 1.35, 43);
-  box(0xd6a580, 0, -0.14, 1, 36, 0.28, 17);
-  for (let i = -17; i < 18; i++)
-    for (let j = -7; j < 10; j++) {
-      box(rand() > 0.48 ? 0xf4d6a9 : 0xeecb9f, i, 0.008, j, 0.989, 0.028, 0.989);
+  // Broad avenues join the residential blocks on both sides of the water.
+  const asphalt = 0x606d87;
+  box(lawn, 0, -0.69, -30, 154, 1.35, 81);
+  box(lawn, 0, -0.69, 56, 154, 1.35, 81);
+  box(0xebcea6, 0, 0.006, 0, 42, 0.032, 21);
+  box(0xebcea6, 0, 0.006, 20.75, 42, 0.032, 10.5);
+  box(stone, 0, 0.015, -12, 14, 0.05, 2.6);
+  for (let i = -7; i <= 7; i++)
+    for (let j = -6; j < 4; j++)
+      box(rand() > 0.45 ? 0xf6dbb7 : 0xeecba4, i, 0.03, j, 0.987, 0.022, 0.987);
+  for (const z of avenues) {
+    box(cream, 0, 0.04, z, 150, 0.09, 6.4);
+    box(asphalt, 0, 0.081, z, 150, 0.04, 4.15);
+    for (let x = -69; x < 70; x += 2.5) {
+      if (boulevards.some((b) => Math.abs(b - x) < 3) || crossings.some((b) => Math.abs(x - b) < 1.5))
+        continue;
+      box(white, x, 0.11, z, 1.08, 0.01, 0.072);
     }
-  box(0x748095, 0, 0.024, -6.1, 76, 0.04, 2.72);
-  for (let i = -32; i < 34; i += 2) box(white, i, 0.052, -6.1, 0.91, 0.02, 0.065);
-  for (const z of [-7.54, -4.66, 9.38, 14.62]) box(cream, 0, 0.065, z, 75, 0.14, 0.22);
-  for (let j = 0; j < 6; j++) box(white, -1.3, 0.052, -7.18 + j * 0.42, 1.38, 0.02, 0.22);
-  put('box', 0xffffff, 0, -0.54, 12, 84, 0.06, 5, 0, 0, 0, 'water');
-  for (let i = 0; i < 160; i++)
-    box(
-      rand() > 0.3 ? 0x97e6de : 0x4cc3cf,
-      rand() * 52 - 26,
-      -0.5,
-      9.6 + rand() * 4.8,
-      rand() * 0.7 + 0.1,
-      0.01,
-      0.045,
-    );
-  for (const x of [-12, 4, 18]) {
-    box(wood, x, 0.02, 12, 3, 0.52, 5.58);
-    for (let i = 0; i < 22; i++) box(0xd8844d, x, 0.29, 9.4 + i * 0.25, 3, 0.07, 0.22);
     for (const s of [-1, 1]) {
-      box(red, x + s * 1.43, 0.95, 12, 0.11, 0.16, 5.53);
-      for (let i = 0; i < 9; i++) box(wood, x + s * 1.43, 0.59, 9.4 + i * 0.65, 0.11, 0.71, 0.11);
+      box(white, 0, 0.108, z + s * 1.93, 150, 0.012, 0.066);
+      box(stone, 0, 0.105, z + s * 2.17, 150, 0.07, 0.18);
+    }
+    for (const x of crossings)
+      for (let i = -3; i <= 3; i++) box(white, x, 0.12, z + i * 0.53, 1.68, 0.012, 0.28);
+  }
+  for (const x of boulevards) {
+    box(stone, x, -0.23, 0, 5.4, 0.55, 140);
+    for (const z of avenues) {
+      for (const side of [-1, 1])
+        for (let i = -3; i <= 3; i++) box(white, x + i * 0.53, 0.16, z + side * 3.15, 0.27, 0.012, 1.25);
+      for (const s of [-1, 1]) for (const v of [-1, 1]) lamp(x + s * 2.9, z + v * 3.75);
+    }
+    box(asphalt, x, 0.12, 0, 4.18, 0.055, 140);
+    for (let z = -65; z <= 65; z += 2.5)
+      if (avenues.every((a) => Math.abs(a - z) > 4)) box(white, x, 0.155, z, 0.065, 0.012, 1.1);
+    for (const s of [-1, 1]) {
+      box(cream, x + s * 2.38, 0.38, canal, 0.28, 0.7, 6);
+      box(teal, x + s * 2.38, 0.8, canal, 0.29, 0.15, 6);
     }
   }
-  for (let x = -26; x < 26; x += 1.5) {
-    if (Math.abs(x - 4) < 2 || Math.abs(x + 12) < 2) continue;
-    disk(ink, x, 0.43, 9.35, 0.09, 0.78);
-    box(ink, x, 0.72, 9.35, 1.5, 0.07, 0.075);
+  for (const z of [10.42, 15.58]) {
+    box(stone, 0, -0.24, z, 146, 0.59, 0.2);
+    for (let x = -50; x <= 50; x++) {
+      if ([...bridges, ...boulevards].some((b) => Math.abs(b - x) < (boulevards.includes(b) ? 3 : 2)))
+        continue;
+      disk(ink, x, 0.42, z, 0.073, 0.8);
+      box(ink, x, 0.78, z, 1, 0.07, 0.072);
+      box(ink, x, 0.41, z, 1, 0.05, 0.055);
+    }
   }
-
+  put('box', 0xffffff, 0, -0.54, canal, 152, 0.06, 5, 0, 0, 0, 'water');
+  for (const x of bridges) {
+    for (let j = 0; j < 24; j++) {
+      const z = 10.125 + j * 0.25;
+      const y = pavementHeight(x, z);
+      box(j % 2 ? 0xc97042 : 0xe09551, x, y - 0.11, z, 3.05, 0.21, 0.246);
+      for (const s of [-1, 1]) {
+        box(red, x + s * 1.43, y + 0.81, z, 0.14, 0.15, 0.28);
+        box(wood, x + s * 1.43, y + 0.22, z, 0.11, 0.14, 0.28);
+        if (j % 3 === 0) box(wood, x + s * 1.43, y + 0.36, z, 0.145, 0.9, 0.13);
+      }
+    }
+    for (const s of [-1, 1]) for (const z of [9.9, 16.1]) lamp(x + s * 1.53, z);
+  }
+  // Keep authored landmark details local when moving buildings between blocks.
+  function offset(x: number, z: number) {
+    ox = x;
+    oz = z;
+  }
+  offset(-6, 0);
   // Clock tower and brick school.
   garden(-7, -1.26, 10.9, 6.1);
   house(-7, -2, 9.5, 4, 2, 0xe57a51, 0x386787);
@@ -236,6 +275,7 @@ export function miniature(scene: T.Scene, level: number) {
   box(stone, -7, 0.116, 2, 2.95, 0.04, 2.4);
   for (const x of [-11, -9, -5, -3]) tree(x, 1.12, 0.68, x === -3 || x === -11);
 
+  offset(-2, -5);
   // Council building, copper dome and portico.
   house(2, -11.06, 10, 5.4, 2, 0xffd792, teal);
   disk(cream, 2, 4.94, -11, 3.65, 1.38);
@@ -253,6 +293,7 @@ export function miniature(scene: T.Scene, level: number) {
   put('peak', white, 2, 4.72, -8, 6.5, 1.34, 1.4);
   put('pillar', gold, 2, 4.47, -7.53, 0.62, 0.2, 0.62, Math.PI / 2);
 
+  offset(2, -1);
   // Recording studio with rooftop dish and a raised play sign.
   house(13, -2, 5.5, 4, 3, 0xa99ade, 0x614d91);
   box(ink, 13, 6.76, -1, 3.1, 2, 0.25);
@@ -260,6 +301,7 @@ export function miniature(scene: T.Scene, level: number) {
   put('spire', white, 13.12, 6.76, -0.57, 1.41, 1.02, 1, 0, 0, -Math.PI / 2);
   entrance(13, 0);
 
+  offset(5.45, 16.56);
   // Corner café with fabric awning, terrace umbrellas and bistro tables.
   house(8.55, 3.44, 5.85, 4.25, 2, 0xffc362, red);
   entrance(8.55, 5.57);
@@ -277,6 +319,7 @@ export function miniature(scene: T.Scene, level: number) {
     put('spire', x === 10.65 ? gold : 0x22af9c, x, 2.12, 7.5, 1.96, 0.58, 1.96);
     shade(x, 7.5, 3, 2.5);
   }
+  offset(0, -3.65);
   // Tiered fountain in the central square.
   for (const [r, y, h, c] of [
     [6.6, 0.04, 0.08, cream],
@@ -308,51 +351,94 @@ export function miniature(scene: T.Scene, level: number) {
       );
     }
   }
-  for (const x of [-15, -9.9, -4, 1.3, 15]) {
-    garden(x, 6.8, 3.3, 3.7);
-    if (x !== 1.3) tree(x - 0.45, 6.8, 1.1, x === -4 || x === 15);
-    tree(x + 0.8, 7.45, 0.65);
+
+  offset(0, 0);
+  // A cottage overlooking the canal and detached homes with private gardens.
+  function cottage(x: number, z: number, index: number) {
+    const roof = [0xb74a43, 0x416887, 0x378386, 0x864658][index % 4];
+    const w = 4.35 + rand() * 0.76;
+    garden(x, z + 0.47, 7.7, 6.99);
+    house(x, z, w, 3.78, index % 3 === 0 ? 1 : 2, palettes[index % palettes.length], roof);
+    box(wood, x, 0.96, z + 1.97, 1.04, 1.88, 0.18);
+    box(glass, x, 1.37, z + 2.08, 0.62, 0.68, 0.09);
+    disk(gold, x + 0.33, 0.86, z + 2.117, 0.11, 0.14);
+    box(cream, x, 2.02, z + 2.1, 1.5, 0.17, 0.75);
+    box(stone, x, 0.116, z + 3, 1.43, 0.06, 2.1);
+    for (const s of [-1, 1]) {
+      for (let j = 0; j < 7; j++) box(white, x + s * (1.14 + j * 0.42), 0.45, z + 3.67, 0.21, 0.72, 0.1);
+      box(white, x + s * 2.43, 0.47, z + 3.66, 3, 0.126, 0.14);
+    }
+    tree(x - 3.03, z + 1.29, 0.9, index % 3 === 0);
+    tree(x + 3.05, z - 0.97, 0.75);
+    box(wood, x + 1.27, 0.54, z + 3.45, 0.08, 0.9, 0.08);
+    box(red, x + 1.27, 1.05, z + 3.45, 0.39, 0.3, 0.5);
   }
-  for (const x of [-16, -13, -1, 4, 8, 10, 16]) {
-    tree(x, -3.15, 0.86, x === 4 || x === -13);
-    lamp(x, -4.35);
+  cottage(-15, 20, 1);
+  cottage(-4.75, 20, 3);
+  cottage(4.27, 20, 2);
+  let index = 4;
+  for (const x of [-40, -30, -15, -5, 5, 15, 30, 40]) {
+    for (const z of [-38, -24, 36]) cottage(x, z, index++);
+    if (Math.abs(x) > 10) cottage(x, -15.5, index++);
+    if (Math.abs(x) > 25) for (const z of [-1, 20]) cottage(x, z, index++);
+    for (const z of [-46, 46]) house(x, z, 6.8, 5, 3 + (index++ % 3), palettes[index % 6], teal);
   }
-  for (const x of [-13, -4, 3.7, 12.67]) {
-    lamp(x, 2.36);
-    lamp(x, 8.6);
+  for (const x of [-52, 52])
+    for (let z = -40; z < 45; z += 10)
+      if (Math.abs(z - canal) > 4) house(x, z, 6, 5, 3, palettes[index++ % 6], 0x536796);
+
+  // Landscaped sidewalks leave an uninterrupted walking lane on every route.
+  for (const x of [-19, -8, 0, 7, 19]) {
+    for (const z of [-5.2, 9.55, 16.58]) {
+      if (z > 0 && (x === 7 || x === 0 || x === -8)) continue;
+      tree(x, z, 0.77 + rand() * 0.3, x === -8 || x === 19);
+      lamp(x + 1.23, z);
+    }
   }
-  for (const x of [-5, 3.87]) {
-    for (let i = 0; i < 3; i++) box(wood, x, 0.49, 4.18 + i * 0.18, 1.84, 0.08, 0.145);
-    for (const s of [-1, 1]) box(ink, x + s * 0.68, 0.27, 4.36, 0.09, 0.48, 0.51);
-    box(wood, x, 0.86, 4.09, 1.84, 0.43, 0.08);
-    shade(x, 4.3, 3, 1.6);
+  for (const x of [-6.8, 3.5, 12.5]) {
+    box(wood, x, 0.24, 9.91, 1.83, 0.42, 0.55);
+    for (let i = 0; i < 8; i++) {
+      put('bush', 0x508645, x - 0.73 + i * 0.21, 0.49, 9.91, 0.36, 0.32, 0.45);
+      put('round', i % 2 ? 0xff6288 : 0xffe36f, x - 0.73 + i * 0.21, 0.66, 9.91, 0.2, 0.2, 0.2);
+    }
   }
-  for (let x = -30; x < 33; x += 2.49) {
-    tree(x, 18, 0.78 + rand() * 0.4, rand() < 0.2);
-    if (x < -3.8 || x > 8) tree(x, -8.34, 0.84 + rand() * 0.39);
-    if (x < -13 || x > 16.5) tree(x, 2, 1 + rand() * 0.5);
-  }
-  for (let i = -5; i <= 5; i++) {
-    const x = i * 5.88;
-    const building = (z: number, f: number) =>
-      house(
-        x,
-        z,
-        5.45,
-        5.13,
-        f,
-        palettes[Math.floor(rand() * palettes.length)],
-        rand() < 0.5 ? 0xbf5246 : 0x457592,
+  for (const x of [-19, -9, 10, 19]) for (const z of [-11.86, 3.14, 25.5]) lamp(x, z);
+  for (const x of [-8, 8]) {
+    garden(x, -1.85, 3.05, 6.25);
+    tree(x, -3.63, 0.92);
+    tree(x, -0.78, 1.02, true);
+    for (let j = 0; j < 15; j++) {
+      const side = j % 2 ? 1 : -1;
+      put(
+        'round',
+        j % 3 ? gold : red,
+        x + side * (1 + rand() * 0.4),
+        0.23,
+        -4.5 + j * 0.35,
+        0.19,
+        0.24,
+        0.21,
       );
-    if (i < 0 || i > 1) building(-12.4, 2 + Math.floor(rand() * 2));
-    if (i < -2 || i > 2) building(-1.35, 2);
-    if (i < -2 || i > 3) building(5.52, 2);
-    building(-19, 3 + Math.floor(rand() * 4));
-    building(26.5, 2);
+    }
   }
-  for (let i = 0; i < 48; i++) {
-    const x = rand() * 60 - 30;
-    put('bush', 0x68b594, x, 1, -28, 13, rand() * 15 + 5, 12);
+  for (const x of [-3.94, 3.94]) {
+    for (let i = 0; i < 3; i++) box(wood, x, 0.49, 0.1 + i * 0.18, 1.43, 0.08, 0.145);
+    for (const s of [-1, 1]) box(ink, x + s * 0.55, 0.27, 0.29, 0.09, 0.48, 0.51);
+    box(wood, x, 0.86, 0.07, 1.43, 0.43, 0.08);
+    shade(x, 0.35, 2, 1.6);
+  }
+  for (let x = -44; x <= 44; x += 3.5) {
+    if (boulevards.some((b) => Math.abs(b - x) < 3)) continue;
+    if (Math.abs(x) > 25) {
+      tree(x, 9.3, 1.15);
+      tree(x, -5.06, 1.1, true);
+    }
+    tree(x, -43, 1.4);
+    tree(x, 42, 1.53, rand() < 0.25);
+  }
+  for (let i = 0; i < 55; i++) {
+    const x = rand() * 132 - 66;
+    put('bush', 0x68b594, x, 1, -56, 17, rand() * 15 + 7, 16);
   }
   // Extra bunting, festival stalls and civic flags mark community milestones.
   if (level >= 3)
@@ -362,7 +448,7 @@ export function miniature(scene: T.Scene, level: number) {
         j % 2 ? red : gold,
         -3.84 + j * 0.64,
         2.9 - 0.74 * Math.sin((j / 11) * Math.PI),
-        2.36,
+        -4.7,
         0.53,
         0.58,
         0.06,
@@ -370,15 +456,15 @@ export function miniature(scene: T.Scene, level: number) {
       );
     }
   if (level >= 5)
-    for (const x of [-13, 4]) {
+    for (const x of [-19, 10]) {
       box(wood, x, 0.62, -1, 2, 1.2, 1.5);
       put('cap', red, x, 2.12, -1, 3.4, 0.66, 2.5);
       for (const s of [-1, 1]) disk(wood, x + s * 0.92, 1.49, -1, 0.09, 1.4);
     }
   if (level >= mayor)
-    for (const x of [-1.5, 5.5]) {
-      disk(gold, x, 2.65, -7.83, 0.08, 5.3);
-      box(red, x + 0.56, 4.8, -7.83, 1.12, 0.72, 0.05);
+    for (const x of [-3.5, 3.5]) {
+      disk(gold, x, 2.65, -12.83, 0.08, 5.3);
+      box(red, x + 0.56, 4.8, -12.83, 1.12, 0.72, 0.05);
     }
   for (const { shape, paint, pieces } of batches.values()) {
     const batch = new T.InstancedMesh(shapes[shape], mat[paint], pieces.length);
@@ -416,26 +502,51 @@ export function miniature(scene: T.Scene, level: number) {
     items.push(mesh);
     scene.add(mesh);
   }
-  moving('box', 24, 'finish', (i, t, o) => {
-    const k = Math.floor(i / 4),
-      part = i % 4,
+  moving('box', 160, 'finish', (i, t, o) => {
+    const k = Math.floor(i / 10),
+      part = i % 10,
       side = k % 2 ? 1 : -1;
-    const x = side * (((k * 10 + t * 2.2) % 60) - 30);
-    o.position.set(x, [0.35, 0.67, 0.81, 0.17][part], -6.1 + 0.64 * side);
+
+    const vertical = k >= 12;
+    const lane = vertical ? boulevards[Math.floor((k - 12) / 2)] : avenues[Math.floor(k / 4) + 1];
+    const along = side * (((k * 23 + t * 3.4) % 98) - 49);
+    o.position.set(
+      vertical ? lane + side : along,
+      [0.43, 0.75, 0.89, 0.24][part],
+      vertical ? along : lane + side,
+    );
+    if (vertical) o.rotation.y = Math.PI / 2;
+    if (part >= 4) {
+      const forward = part < 8 ? (part < 6 ? 0.82 : -0.82) : 0.02;
+      const across = part < 8 ? (part % 2 ? 0.29 : -0.29) : part % 2 ? 0.416 : -0.416;
+      o.position.set(
+        vertical ? lane + side + across : along + forward * side,
+        part < 8 ? 0.46 : 0.72,
+        vertical ? along + forward * side : lane + side + across,
+      );
+      o.scale.set(0.078, part < 8 ? 0.119 : 0.29, part < 8 ? 0.2 : 0.043);
+      return part < 6 ? 0xffeea7 : part < 8 ? 0xe43639 : ink;
+    }
     o.scale.set([1.61, 1.04, 1, 1.4][part], [0.41, 0.33, 0.11, 0.28][part], part === 3 ? 0.91 : 0.82);
-    return [[red, teal, gold, white, 0x7e7ee9, red][k], ink, cream, ink][part];
+    return [[red, teal, gold, white, 0x7e7ee9, red][k % 6], ink, cream, ink][part];
+  });
+  moving('box', 180, 'finish', (i, t, o) => {
+    const x = ((i * 3.71) % 88) - 44;
+    const wave = Math.sin(t * 2.2 + x + i);
+    o.position.set(x + wave * 0.28, -0.48, 10.68 + ((i * 7.13) % 4.63));
+    o.scale.set(0.52 + 0.42 * wave, 0.011, 0.043);
+    return i % 5 ? 0x72dfde : 0xeaffff;
   });
   moving('bush', (14 + Math.min(12, level * 2)) * 5, 'finish', (i, t, o) => {
     const k = Math.floor(i / 5),
       part = i % 5;
     const f = t * (0.4 + (k % 4) * 0.11) + k * 7;
-    const x = Math.sin(f * 0.095) * 9,
-      z = k % 2 ? 8.65 : k % 4 === 0 ? 2.84 : -0.58;
+    const z = [8.75, 2.6, -11.86, 25.14][k % 4];
     const step = Math.sin(f * 8);
     o.position.set(
-      k % 2 ? x : (k % 4 === 0 ? -7 : 2.1) + Math.sin(f * 0.33) * 1.46,
-      [0.46, 0.8, 0.93, 0.19, 0.19][part] + 0.025 * Math.abs(step),
-      z + (k % 4 === 0 ? Math.sin(k) * 0.35 : 0),
+      Math.sin(f * 0.093) * 18,
+      [0.56, 0.9, 1.03, 0.29, 0.29][part] + 0.025 * Math.abs(step),
+      z + Math.sin(k) * 0.25,
     );
     if (part > 2) {
       o.position.x += (part === 3 ? 1 : -1) * 0.095;
@@ -455,9 +566,9 @@ export function miniature(scene: T.Scene, level: number) {
     ][part];
   });
   const flakes = Array.from({ length: 175 }, () => [
-    rand() * 44 - 22,
+    rand() * 62 - 31,
     rand() * 13,
-    rand() * 29 - 13,
+    rand() * 56 - 24,
     rand() * 5,
   ]);
   moving('bush', flakes.length, 'foliage', (i, t, o) => {
@@ -470,12 +581,13 @@ export function miniature(scene: T.Scene, level: number) {
   moving('round', 48, 'finish', (i, t, o) => {
     const f = (i / 48 + t * 0.63) % 1,
       a = i * 2.41;
-    o.position.set(Math.cos(a) * f, 2.49 + 2.4 * f - 3.24 * f * f, 3 + Math.sin(a) * f);
+    o.position.set(Math.cos(a) * f, 2.49 + 2.4 * f - 3.24 * f * f, -0.65 + Math.sin(a) * f);
     o.scale.set(0.065, 0.135, 0.065);
     return 0xb5ffff;
   });
   return {
     update(t: number) {
+      mat.clock.value = t;
       animate.forEach((fn) => fn(t));
     },
     dispose() {
