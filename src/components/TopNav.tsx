@@ -34,10 +34,10 @@ export function TopNav({
           </span>
           <div>
             <span className="block font-display text-lg font-bold tracking-tight text-white">
-              UNMUTE
+              Echo City
             </span>
             <span className="hidden text-[11px] text-slate-400 sm:block">
-              Echo City Prototype
+              Return to town
             </span>
           </div>
         </button>
@@ -70,8 +70,9 @@ export function TopNav({
                 }`}
               >
                 <Map className="h-4 w-4" aria-hidden="true" />
-                <span className="hidden sm:inline">City Map</span>
+                <span className="hidden sm:inline">Practice</span>
               </button>
+              <button className="rounded-lg px-2 py-2 text-xs" onClick={() => onNavigate('onboarding')}>Setup</button>
 
               <button
                 type="button"
