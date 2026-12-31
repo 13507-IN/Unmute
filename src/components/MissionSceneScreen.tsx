@@ -3,9 +3,11 @@ import { motion } from 'framer-motion';
 import {
   CheckCircle2,
   ChevronDown,
+  Clock,
   Coffee,
   HelpCircle,
   Keyboard,
+  ListChecks,
   Loader2,
   Mic,
   Pause,
@@ -15,6 +17,7 @@ import {
   Sparkles,
   Square,
   Target,
+  Users,
   Volume2,
   VolumeX,
   X,
@@ -88,8 +91,19 @@ export function MissionSceneScreen({
   const [draftAudio, setDraftAudio] = useState<TurnAudioStats | null>(null);
   const [pendingTurnId, setPendingTurnId] = useState<string>(() => newTurnId());
 
+  const difficultyMod = mission.difficultyModifiers[profile.difficulty];
+  const isRehearsal = profile.inputMode === 'rehearsal';
+  const showExamplePhrases = difficultyMod.showExamples || isRehearsal;
+  const timeLimitSec = difficultyMod.timeLimitSec;
+  const audienceSize = difficultyMod.audienceSize;
+
   const [goalsOpen, setGoalsOpen] = useState(false);
   const [hintOpen, setHintOpen] = useState(false);
+  const [outlineOpen, setOutlineOpen] = useState(
+    Boolean(mission.outlinePrompts?.length) && isRehearsal
+  );
+  const [pacingEnabled, setPacingEnabled] = useState<boolean>(timeLimitSec !== null);
+  const [pacingRemainingSec, setPacingRemainingSec] = useState<number | null>(timeLimitSec);
   const [keyboardFallbackOpen, setKeyboardFallbackOpen] = useState(
     profile.inputMode === 'text'
   );
@@ -101,6 +115,7 @@ export function MissionSceneScreen({
   const [toastNotice, setToastNotice] = useState<string | null>(null);
   const [safePauseReason, setSafePauseReason] = useState<boolean>(false);
   const [parallax, setParallax] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const reviewInputRef = useRef<HTMLInputElement>(null);
 
   const sessionRef = useRef<MissionSession>({
     id: newTurnId(),
@@ -133,8 +148,45 @@ export function MissionSceneScreen({
     stopSpeaking,
   } = useSpeechIO(profile.settings);
 
+  // Focus the editable review field when entering REVIEW so keyboard users can edit/send immediately
+  useEffect(() => {
+    if (runtimeState === 'REVIEW') {
+      reviewInputRef.current?.focus();
+    }
+  }, [runtimeState]);
+
+  // Keep pacing toggle in sync with selected difficulty while preserving manual pause across turns
+  useEffect(() => {
+    setPacingEnabled(timeLimitSec !== null);
+    setPacingRemainingSec(timeLimitSec);
+  }, [timeLimitSec]);
+
+  // Reset optional non-punitive pacing countdown on each new NPC turn
+  useEffect(() => {
+    setPacingRemainingSec(timeLimitSec);
+  }, [timeLimitSec, questState, turns.length]);
+
+  useEffect(() => {
+    if (timeLimitSec === null || !pacingEnabled) return;
+    if (runtimeState !== 'AWAIT_INPUT' && runtimeState !== 'LISTENING') return;
+    if (pacingRemainingSec === null || pacingRemainingSec <= 0) return;
+
+    const id = window.setInterval(() => {
+      setPacingRemainingSec((prev) => (prev === null ? null : Math.max(0, prev - 1)));
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [timeLimitSec, pacingEnabled, runtimeState, pacingRemainingSec]);
+
   const isMuted = profile.settings.sfxVolume === 0 && profile.settings.voiceVolume === 0;
   const shouldAutoSpeak = profile.settings.autoSpeak && profile.settings.voiceVolume > 0;
+
+  const handleToggleMute = () => {
+    if (!isMuted) {
+      stopSpeaking();
+      setRuntimeState((prev) => (prev === 'NPC_SPEAKING' ? 'AWAIT_INPUT' : prev));
+    }
+    onToggleMute();
+  };
 
   useEffect(() => {
     mountedRef.current = true;
@@ -278,15 +330,10 @@ export function MissionSceneScreen({
 
     const started = startListening((capturedText, durationMs, audio) => {
       if (!mountedRef.current) return;
-      const sendOnRelease = spaceCapture.current === 'released';
       spaceCapture.current = 'idle';
       if (!capturedText.trim()) {
         setToastNotice('Didn’t catch any words—tap Speak to try again.');
         setRuntimeState('AWAIT_INPUT');
-        return;
-      }
-      if (sendOnRelease) {
-        void handleSubmitTurn({ text: capturedText, durationMs, id: newTurnId(), audio });
         return;
       }
       setDraftTranscript(capturedText);
@@ -501,8 +548,26 @@ export function MissionSceneScreen({
   };
 
   const currentGoal = mission.objectives.find(goal => goal.required && !objectiveFlags[goal.tag]);
+  const currentExample =
+    completedCount < mission.exampleValidAnswers.length
+      ? mission.exampleValidAnswers[completedCount]
+      : null;
+  const currentStarterHint =
+    !currentExample && mission.hints.length > 0
+      ? mission.hints[Math.min(completedCount, mission.hints.length - 1)]
+      : null;
   const latestNpcLine =
     [...turns].reverse().find((t) => t.role === 'npc')?.transcript ?? mission.openingLine;
+
+  const handleUseExampleDraft = (text: string) => {
+    stopSpeaking();
+    setDraftTranscript(text);
+    setDraftSource('text');
+    setDraftDurationMs(0);
+    setDraftAudio(null);
+    setPendingTurnId(newTurnId());
+    setRuntimeState('REVIEW');
+  };
 
   shortcutHandlersRef.current = {
     state: runtimeState,
@@ -551,12 +616,13 @@ export function MissionSceneScreen({
       {/* TOP HUD INSIDE THE SCENE IMAGE */}
       <header className="relative z-30 flex items-start justify-between gap-3 p-4 sm:p-6">
         {/* Top-Left: Mission Goals Dropdown Button inside the scene */}
-        <div className="relative">
+        <div className="relative flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => {
               setGoalsOpen((o) => !o);
               setHintOpen(false);
+              setOutlineOpen(false);
             }}
             aria-expanded={goalsOpen}
             className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-[#0B0F1A]/75 px-4 py-2 text-xs font-semibold text-white backdrop-blur-md shadow-lg transition hover:border-amber-400/60"
@@ -572,8 +638,46 @@ export function MissionSceneScreen({
             />
           </button>
 
+          <span className="hidden sm:inline-flex items-center gap-1 rounded-full border border-white/15 bg-[#0B0F1A]/70 px-3 py-2 text-[11px] font-medium capitalize text-slate-200 backdrop-blur-md">
+            {profile.difficulty}
+            {isRehearsal && <span className="text-teal-300">· Rehearsal</span>}
+          </span>
+
+          {audienceSize !== undefined && (
+            <span
+              className="hidden md:inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#0B0F1A]/70 px-3 py-2 text-[11px] font-medium text-slate-200 backdrop-blur-md"
+              aria-label={`${audienceSize} virtual listeners in the room`}
+            >
+              <Users className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+              <span>{audienceSize} listeners</span>
+            </span>
+          )}
+
+          {timeLimitSec !== null && runtimeState !== 'BRIEFING' && runtimeState !== 'COMPLETED' && (
+            <button
+              type="button"
+              onClick={() => setPacingEnabled((enabled) => !enabled)}
+              aria-pressed={pacingEnabled}
+              title="Optional pacing timer — click to pause or resume (zero penalties)"
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-2 text-[11px] font-semibold backdrop-blur-md transition ${
+                pacingEnabled && pacingRemainingSec === 0
+                  ? 'border-amber-400/50 bg-amber-400/15 text-amber-100'
+                  : 'border-white/15 bg-[#0B0F1A]/70 text-slate-200 hover:border-amber-400/50'
+              }`}
+            >
+              <Clock className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+              {!pacingEnabled ? (
+                <span>Timer paused</span>
+              ) : pacingRemainingSec === 0 ? (
+                <span>Take your time</span>
+              ) : (
+                <span className="font-mono">{formatDuration((pacingRemainingSec ?? timeLimitSec) * 1000)}</span>
+              )}
+            </button>
+          )}
+
           {goalsOpen && (
-            <div className="mt-2 w-72 sm:w-80 rounded-2xl border border-white/15 bg-[#0F152A]/95 p-4 backdrop-blur-xl shadow-2xl">
+            <div className="absolute left-0 top-12 w-72 sm:w-80 rounded-2xl border border-white/15 bg-[#0F152A]/95 p-4 backdrop-blur-xl shadow-2xl">
               <div className="flex items-center justify-between mb-2.5">
                 <span className="text-xs font-semibold uppercase tracking-wider text-amber-300">
                   {mission.settingName}
@@ -609,11 +713,33 @@ export function MissionSceneScreen({
 
         {/* Top-Right: Minimal Scene Controls inside the image */}
         <div className="relative flex items-center gap-2">
+          {mission.outlinePrompts && runtimeState !== 'BRIEFING' && (
+            <button
+              type="button"
+              onClick={() => {
+                setOutlineOpen((o) => !o);
+                setHintOpen(false);
+                setGoalsOpen(false);
+              }}
+              aria-expanded={outlineOpen}
+              aria-label="Toggle speaking outline"
+              title="Speaking outline"
+              className={`inline-flex h-10 w-10 items-center justify-center rounded-full border backdrop-blur-md transition ${
+                outlineOpen
+                  ? 'border-teal-400/60 bg-teal-500/20 text-teal-100'
+                  : 'border-white/20 bg-[#0B0F1A]/75 text-slate-200 hover:border-teal-400/60'
+              }`}
+            >
+              <ListChecks className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => {
               setHintOpen((h) => !h);
               setGoalsOpen(false);
+              setOutlineOpen(false);
             }}
             aria-label="Show hint"
             title="Need a hint?"
@@ -624,7 +750,7 @@ export function MissionSceneScreen({
 
           <button
             type="button"
-            onClick={onToggleMute}
+            onClick={handleToggleMute}
             aria-label={isMuted ? 'Unmute audio' : 'Mute audio'}
             title={isMuted ? 'Unmute audio' : 'Mute audio'}
             className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-[#0B0F1A]/75 text-slate-200 backdrop-blur-md transition hover:border-teal-400/60"
@@ -672,8 +798,49 @@ export function MissionSceneScreen({
               </p>
             </div>
           )}
+
+          {/* Optional Speaking Outline Popover (auto-open in Rehearsal Mode) */}
+          {outlineOpen && mission.outlinePrompts && runtimeState !== 'BRIEFING' && (
+            <div className="absolute right-0 top-12 w-72 sm:w-80 rounded-2xl border border-teal-400/30 bg-[#0F152A]/95 p-4 text-xs text-slate-200 backdrop-blur-xl shadow-2xl space-y-2">
+              <div className="flex items-center justify-between">
+                <p className="font-semibold text-teal-200">Speaking Outline</p>
+                <button
+                  type="button"
+                  onClick={() => setOutlineOpen(false)}
+                  aria-label="Close speaking outline"
+                  className="text-slate-400 hover:text-white"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
+              {mission.outlinePrompts.map((prompt) => (
+                <div key={prompt.key} className="rounded-xl bg-white/5 px-2.5 py-2">
+                  <p className="font-semibold text-teal-200">{prompt.label}</p>
+                  <p className="mt-0.5 text-[11px] leading-relaxed text-slate-300">{prompt.tip}</p>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </header>
+
+      {/* Subtle virtual audience silhouettes scaled to difficulty audienceSize */}
+      {audienceSize !== undefined && runtimeState !== 'BRIEFING' && (
+        <div
+          className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex flex-wrap-reverse justify-center gap-x-2 gap-y-1 px-6 pb-2 opacity-20"
+          aria-hidden="true"
+        >
+          {Array.from({ length: Math.min(audienceSize, 45) }).map((_, i) => (
+            <span
+              key={i}
+              className="flex flex-col items-center"
+            >
+              <span className="h-2.5 w-2.5 rounded-full bg-amber-100/80" />
+              <span className="mt-0.5 h-3 w-5 rounded-t-full bg-slate-900" />
+            </span>
+          ))}
+        </div>
+      )}
 
       {/* CENTER & BOTTOM IMMERSIVE CHARACTER + VOICE STAGE */}
       <main className="relative z-20 mx-auto flex w-full max-w-4xl flex-1 flex-col justify-end px-4 pb-6 sm:px-6 sm:pb-8">
@@ -721,6 +888,23 @@ export function MissionSceneScreen({
                     <>Speak naturally with <strong>{mission.npcConfig.name}</strong>.</>
                   )}
                 </p>
+                <p className="mt-2 inline-flex flex-wrap items-center justify-center gap-2 text-xs text-slate-300">
+                  <span className="rounded-full border border-white/15 bg-white/5 px-2.5 py-0.5 font-semibold capitalize text-teal-200">
+                    {profile.difficulty} pace
+                  </span>
+                  {isRehearsal && (
+                    <span className="rounded-full border border-teal-400/35 bg-teal-500/15 px-2.5 py-0.5 font-semibold text-teal-100">
+                      Rehearsal Mode
+                    </span>
+                  )}
+                  {audienceSize !== undefined && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/30 bg-amber-400/10 px-2.5 py-0.5 font-semibold text-amber-100">
+                      <Users className="h-3 w-3" aria-hidden="true" />
+                      {audienceSize} listeners
+                    </span>
+                  )}
+                </p>
+                <p className="mt-1.5 text-xs text-slate-400">{difficultyMod.description}</p>
               </div>
             </div>
 
@@ -899,9 +1083,33 @@ export function MissionSceneScreen({
             </div>
 
             {currentGoal && (
-              <p key={currentGoal.tag} className="dialogue-appear mx-auto w-fit rounded-xl bg-slate-950/85 px-3 py-1.5 text-center text-sm text-teal-100" aria-live="polite">
-                <span className="mr-2 font-semibold text-teal-300">Your goal</span>{currentGoal.label}
-              </p>
+              <div className="mx-auto flex max-w-2xl flex-col items-center gap-2">
+                <p key={currentGoal.tag} className="dialogue-appear w-fit rounded-xl bg-slate-950/85 px-3 py-1.5 text-center text-sm text-teal-100" aria-live="polite">
+                  <span className="mr-2 font-semibold text-teal-300">Your goal</span>{currentGoal.label}
+                </p>
+
+                {showExamplePhrases &&
+                  (runtimeState === 'AWAIT_INPUT' || runtimeState === 'NPC_SPEAKING') &&
+                  (currentExample || currentStarterHint) && (
+                    <div className="flex max-w-xl flex-wrap items-center justify-center gap-2 rounded-2xl border border-teal-400/25 bg-[#0F152A]/82 px-3.5 py-2 text-xs text-slate-200 backdrop-blur-md">
+                      <span className="font-semibold text-teal-300">
+                        {currentExample ? 'Example:' : 'Starter tip:'}
+                      </span>
+                      <span className="text-slate-100">
+                        {currentExample ? `“${currentExample}”` : currentStarterHint}
+                      </span>
+                      {currentExample && (
+                        <button
+                          type="button"
+                          onClick={() => handleUseExampleDraft(currentExample)}
+                          className="rounded-full border border-teal-400/40 bg-teal-500/15 px-2.5 py-0.5 font-semibold text-teal-100 transition hover:bg-teal-500/25"
+                        >
+                          Use as draft
+                        </button>
+                      )}
+                    </div>
+                  )}
+              </div>
             )}
 
             {/* COMPLETED ACTION */}
@@ -939,7 +1147,9 @@ export function MissionSceneScreen({
             {runtimeState === 'REVIEW' && (
               <div className="mx-auto flex w-full max-w-2xl items-center gap-2 rounded-full border border-teal-400/40 bg-[#0F152A]/92 p-2 pl-4 backdrop-blur-xl shadow-2xl">
                 <input
+                  ref={reviewInputRef}
                   type="text"
+                  maxLength={2000}
                   aria-label="Edit your reply before sending"
                   value={draftTranscript}
                   onChange={(e) => setDraftTranscript(e.target.value)}
@@ -1013,7 +1223,7 @@ export function MissionSceneScreen({
                       <Square className="h-4 w-4" aria-hidden="true" />
                       <span>Done Speaking</span>
                       <kbd className="hidden sm:inline rounded-md bg-rose-950/50 px-2 py-0.5 font-mono text-[11px] font-semibold text-rose-100">
-                        {spaceCapture.current === 'held' ? 'Release Space to send' : 'Enter to review'}
+                        {spaceCapture.current === 'held' ? 'Release Space to review' : 'Enter to review'}
                       </kbd>
                     </button>
                   ) : (
@@ -1028,7 +1238,7 @@ export function MissionSceneScreen({
                         {runtimeState === 'NPC_SPEAKING' ? 'Interrupt & Speak' : 'Tap to Speak'}
                       </span>
                       <kbd className="hidden sm:inline rounded-md bg-slate-950/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-900">
-                        Hold Space · release to send
+                        Hold Space · release to review
                       </kbd>
                     </button>
                   )}
@@ -1064,6 +1274,7 @@ export function MissionSceneScreen({
                   >
                     <input
                       type="text"
+                      maxLength={2000}
                       value={draftTranscript}
                       onChange={(e) => setDraftTranscript(e.target.value)}
                       aria-label="Your reply" placeholder="Type your reply…"

@@ -560,31 +560,34 @@ export function miniature(scene: T.Scene, level: number) {
     put('bush', 0x68b594, x, 1, -56, 17, rand() * 15 + 7, 16);
   }
   // Extra bunting, festival stalls and civic flags mark community milestones.
-  if (level >= 3)
-    for (let j = 0; j < 12; j++) {
-      put(
-        'peak',
-        j % 2 ? red : gold,
-        -3.84 + j * 0.64,
-        2.9 - 0.74 * Math.sin((j / 11) * Math.PI),
-        -4.7,
-        0.53,
-        0.58,
-        0.06,
-        Math.PI,
-      );
-    }
-  if (level >= 5)
-    for (const x of [-19, 10]) {
-      box(wood, x, 0.62, -1, 2, 1.2, 1.5);
-      put('cap', red, x, 2.12, -1, 3.4, 0.66, 2.5);
-      for (const s of [-1, 1]) disk(wood, x + s * 0.92, 1.49, -1, 0.09, 1.4);
-    }
-  if (level >= mayor)
-    for (const x of [-3.5, 3.5]) {
-      disk(gold, x, 2.65, -12.83, 0.08, 5.3);
-      box(red, x + 0.56, 4.8, -12.83, 1.12, 0.72, 0.05);
-    }
+  function milestones(rank: number) {
+    offset(0, 0);
+    if (rank >= 3)
+      for (let j = 0; j < 12; j++) {
+        put(
+          'peak',
+          j % 2 ? red : gold,
+          -3.84 + j * 0.64,
+          2.9 - 0.74 * Math.sin((j / 11) * Math.PI),
+          -4.7,
+          0.53,
+          0.58,
+          0.06,
+          Math.PI,
+        );
+      }
+    if (rank >= 5)
+      for (const x of [-19, 10]) {
+        box(wood, x, 0.62, -1, 2, 1.2, 1.5);
+        put('cap', red, x, 2.12, -1, 3.4, 0.66, 2.5);
+        for (const s of [-1, 1]) disk(wood, x + s * 0.92, 1.49, -1, 0.09, 1.4);
+      }
+    if (rank >= mayor)
+      for (const x of [-3.5, 3.5]) {
+        disk(gold, x, 2.65, -12.83, 0.08, 5.3);
+        box(red, x + 0.56, 4.8, -12.83, 1.12, 0.72, 0.05);
+      }
+  }
   function flushBatches(target: T.InstancedMesh[]) {
     for (const { shape, paint, pieces } of batches.values()) {
       const batch = new T.InstancedMesh(shapes[shape], mat[paint], pieces.length);
@@ -601,6 +604,7 @@ export function miniature(scene: T.Scene, level: number) {
   }
   flushBatches(items);
   const homeMeshes: T.InstancedMesh[] = [];
+  let crowdMesh: T.InstancedMesh | null = null;
   function upgrade(rank: number) {
     for (const mesh of homeMeshes) {
       scene.remove(mesh);
@@ -608,7 +612,9 @@ export function miniature(scene: T.Scene, level: number) {
     }
     homeMeshes.length = 0;
     playerHouse(rank);
+    milestones(rank);
     flushBatches(homeMeshes);
+    if (crowdMesh) crowdMesh.count = (14 + Math.min(12, rank * 2)) * 5;
   }
 
   // Animated parts share geometry and update only their transforms each frame.
@@ -621,7 +627,8 @@ export function miniature(scene: T.Scene, level: number) {
     const mesh = new T.InstancedMesh(shapes[shape], mat[paint], count);
     mesh.frustumCulled = false;
     const tick = (time: number) => {
-      for (let i = 0; i < count; i++) {
+      const activeCount = time ? mesh.count : count;
+      for (let i = 0; i < activeCount; i++) {
         scratch.rotation.set(0, 0, 0);
         const color = update(i, time, scratch);
         scratch.updateMatrix();
@@ -634,6 +641,7 @@ export function miniature(scene: T.Scene, level: number) {
     animate.push(tick);
     items.push(mesh);
     scene.add(mesh);
+    return mesh;
   }
   moving('box', 160, 'finish', (i, t, o) => {
     const k = Math.floor(i / 10),
@@ -670,7 +678,7 @@ export function miniature(scene: T.Scene, level: number) {
     o.scale.set(0.52 + 0.42 * wave, 0.011, 0.043);
     return i % 5 ? 0x72dfde : 0xeaffff;
   });
-  moving('bush', (14 + Math.min(12, level * 2)) * 5, 'finish', (i, t, o) => {
+  crowdMesh = moving('bush', (14 + 12) * 5, 'finish', (i, t, o) => {
     const k = Math.floor(i / 5),
       part = i % 5;
     const f = t * (0.4 + (k % 4) * 0.11) + k * 7;
@@ -698,6 +706,7 @@ export function miniature(scene: T.Scene, level: number) {
       ink,
     ][part];
   });
+  crowdMesh.count = (14 + Math.min(12, level * 2)) * 5;
   const flakes = Array.from({ length: 175 }, () => [
     rand() * 62 - 31,
     rand() * 13,

@@ -155,7 +155,6 @@ export function CityScreen({ profile, save, practice, settings, toggleMute, aiAv
   const progress = profile.journey ?? newJourney();
   const level = Math.min(progress.chapter, mayor);
   const home = homes[level];
-  const townStage = level >= mayor ? mayor : level >= 5 ? 5 : level >= 3 ? 3 : 0;
   const story = storyAt(progress);
   const muted = !profile.settings.sfxVolume && !profile.settings.voiceVolume;
   const reduced =
@@ -174,15 +173,16 @@ export function CityScreen({ profile, save, practice, settings, toggleMute, aiAv
       .then(({ renderTown }) => {
         if (!alive) return;
         const current = latest.current.cityStop;
+        const saved = latest.current.journey ?? newJourney();
+        const savedLevel = Math.min(saved.chapter, mayor);
         map.current = renderTown(
           host.current!,
-          townStage,
+          savedLevel,
           reduced,
           fallback,
           current && stopNames.includes(current) ? current : 'Riverside',
         );
-        const saved = latest.current.journey ?? newJourney();
-        map.current.upgrade(Math.min(saved.chapter, mayor));
+        map.current.upgrade(savedLevel);
         map.current.guide(storyAt(saved).place);
         map.current.viewHome(current === 'Home');
         setReady(true);
@@ -193,7 +193,7 @@ export function CityScreen({ profile, save, practice, settings, toggleMute, aiAv
       map.current?.dispose();
       map.current = null;
     };
-  }, [failed, townStage, reduced]);
+  }, [failed, reduced]);
   useEffect(() => map.current?.guide(story.place), [story.place]);
   useEffect(() => map.current?.upgrade(level), [level]);
   function tour(enabled: boolean) {

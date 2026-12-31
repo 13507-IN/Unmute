@@ -777,6 +777,12 @@ export function useSpeechIO(
   }, [isListening]);
 
   useEffect(() => {
+    if (voiceVolume <= 0) {
+      stopSpeaking();
+    }
+  }, [stopSpeaking, voiceVolume]);
+
+  useEffect(() => {
     return () => {
       clearStopSafetyTimer();
       abortListening();
