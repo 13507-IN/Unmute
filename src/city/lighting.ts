@@ -98,7 +98,17 @@ export function surfaces() {
        normal = normalize(tbn*vec3((a.xy+b.xy)*.42,1.));`,
       );
   };
-  return { finish, foliage, shade, water, clock, maps: [normalMap, mask, ao] };
+  const lit = finish.clone();
+  const pool = new T.MeshBasicMaterial({
+    map: ao, color: 0xffa338, transparent: true, blending: T.AdditiveBlending, depthWrite: false,
+  });
+  function night(enabled: boolean) {
+    lit.emissive.set(enabled ? 0xffae49 : 0x000000);
+    water.emissive.set(enabled ? 0x06435b : 0x000000);
+    pool.visible = enabled;
+  }
+  night(false);
+  return { finish, foliage, shade, water, lit, pool, night, clock, maps: [normalMap, mask, ao] };
 }
 
 // Linear, floating-point equirectangular sky with a high-radiance solar disk.
@@ -137,9 +147,19 @@ export function daylight(scene: T.Scene, lowPower: boolean) {
   key.shadow.normalBias = 0.032;
   key.shadow.bias = -0.00018;
   scene.add(key);
-  return () => {
-    map.dispose();
-    key.shadow.dispose();
+  return {
+    night(enabled: boolean) {
+      scene.environmentIntensity = enabled ? 0.13 : 0.78;
+      key.color.set(enabled ? 0x94baff : 0xffebc0);
+      key.intensity = enabled ? 0.84 : 2.32;
+      const horizon = enabled ? 0x302e60 : 0xffefdc;
+      scene.background = new T.Color(horizon);
+      scene.fog?.color.set(horizon);
+    },
+    dispose() {
+      map.dispose();
+      key.shadow.dispose();
+    },
   };
 }
 

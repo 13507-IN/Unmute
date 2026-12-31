@@ -2,13 +2,15 @@ import * as T from 'three';
 import { daylight, grading } from './lighting';
 import { miniature } from './miniature';
 import { sampleRoute, stops, walkingRoute, type Route, type Stop } from './streets';
+import { placePin } from './pinLayout';
 import { walker } from './walker';
+import type { Appearance } from './appearance';
 
 const pins: Record<Stop, number[]> = {
   Campus: [-16.2, 3.75, 0],
   Café: [14, 4.65, 21.9],
   Studio: [15, 4.25, -0.4],
-  'City Hall': [0, 1.5, -12.2],
+  'City Hall': [0, 4.5, -12.2],
   Home: [-15, 4.2, 21.3],
   Riverside: [0, 2.4, 0],
 };
@@ -34,7 +36,7 @@ export function renderTown(
     );
   const camera = new T.OrthographicCamera(-20, 20, 12, -12, 0.1, 205);
   const scene = new T.Scene();
-  scene.fog = new T.Fog(0xffefdc, 108, 147);
+  scene.fog = new T.Fog(0xffefdc, 114, 155);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = false;
@@ -46,7 +48,8 @@ export function renderTown(
   let mapZoom = 1;
   const student = walker(scene);
   const grade = grading(renderer, lowPower);
-  const controls = Array.from(host.parentElement!.querySelectorAll<HTMLElement>('[data-place]'));
+  const hud = host.parentElement!;
+  const controls = Array.from(hud.querySelectorAll<HTMLElement>('[data-place]'));
   let here = initial,
     goal: Stop = initial;
   let trip: null | {
@@ -70,7 +73,7 @@ export function renderTown(
   let cx = 0,
     cz = 0;
   function follow(x: number, z: number) {
-    cx = x;
+    cx = x + (w < 370 ? 1.5 : 0);
     cz = z + (w <= 760 ? 3 : -3.5);
   }
   function center() {
@@ -81,7 +84,7 @@ export function renderTown(
       const width = Math.min(72, Math.max(w <= 760 ? 29 : 42, (w / h) * 36));
       zoom = width / Math.max(15.5, (w / h) * 16.5);
     } else if (here === 'Riverside') {
-      cx = w <= 760 ? -3 : 0;
+      cx = w <= 760 ? -4.5 : 0;
       cz = w <= 760 ? 10 : 3;
     } else follow(...stops[here]);
     dirty = true;
@@ -96,28 +99,43 @@ export function renderTown(
     Object.assign(camera, { left: -width / 2, right: width / 2, top: height / 2, bottom: -height / 2 });
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
-    for (const el of controls) {
+    // Measure the actual HUD. A wrapped title or a collapsed quest changes the usable map.
+    const bounds = host.getBoundingClientRect();
+    const blocked = Array.from(
+      hud.querySelectorAll('.town-head > *, .town-tools > *, .quest, .town-dock'),
+      el => {
+        const r = el.getBoundingClientRect();
+        return { x: r.left - bounds.left, y: r.top - bounds.top, w: r.width, h: r.height };
+      },
+    );
+    const player = student.position.clone().add(new T.Vector3(0, 1.5, 0)).project(camera);
+    const unit = w / width;
+    blocked.push({
+      x: (player.x + 1) * w / 2 - unit,
+      y: (1 - player.y) * h / 2 - 1.4 * unit,
+      w: 2 * unit,
+      h: 2.8 * unit,
+    });
+    const labels = controls.map(el => ({ el, width: el.offsetWidth, height: el.offsetHeight }));
+    labels.sort((a, b) => Number(b.el.dataset.place === goal) - Number(a.el.dataset.place === goal));
+    for (const { el, width: labelWidth, height: labelHeight } of labels) {
       const name = el.dataset.place as Stop;
       const point = new T.Vector3(...pins[name]);
       if (name === 'Home' && rank >= 4) point.y = rank >= 9 ? 7.65 : 5.6;
       point.project(camera);
-      const left = (point.x + 1) * w * 0.5,
-        top = (1 - point.y) * h * 0.5;
-      const small = w <= 760;
-      const obscured = small
-        ? top > h - 249 || top < 142
-        : top < 151 || (left < 445 && top > h - 275) || (left > w - 437 && top > h - 129);
-      el.style.visibility =
-        touring ||
-        obscured ||
-        left < 54 ||
-        left > w - 58 ||
-        (trip && name !== trip.to) ||
-        (name === here && name === 'Riverside')
-          ? 'hidden'
-          : 'visible';
-      el.style.left = left + 'px';
-      el.style.top = top + 'px';
+      const hidden = touring || (trip && name !== trip.to) || (name === here && name === 'Riverside');
+      const rect = !hidden && placePin(
+        { x: (point.x + 1) * w / 2, y: (1 - point.y) * h / 2, w: labelWidth, h: labelHeight },
+        { w, h },
+        blocked,
+        name === goal,
+      );
+      el.style.visibility = rect ? 'visible' : 'hidden';
+      if (rect) {
+        blocked.push(rect);
+        el.style.left = rect.x + rect.w / 2 + 'px';
+        el.style.top = rect.y + rect.h + 'px';
+      }
     }
     dirty = false;
   }
@@ -252,10 +270,26 @@ export function renderTown(
   host.appendChild(canvas);
   const observer = new ResizeObserver(resize);
   observer.observe(host);
+  const hudObserver = new ResizeObserver(() => { dirty = true; });
+  hud.querySelectorAll('.town-head, .town-tools, .town-dock, .town-pin')
+    .forEach(el => hudObserver.observe(el));
   resize();
   stand();
   frame = requestAnimationFrame(draw);
   return {
+    layout() {
+      dirty = true;
+    },
+    dress(look: Appearance) {
+      student.dress(look);
+      dirty = true;
+    },
+    night(enabled: boolean) {
+      sky.night(enabled);
+      town.night(enabled);
+      student.night(enabled);
+      dirty = true;
+    },
     center,
     magnify,
     finish,
@@ -299,13 +333,14 @@ export function renderTown(
     dispose() {
       cancelAnimationFrame(frame);
       observer.disconnect();
+      hudObserver.disconnect();
       window.removeEventListener('keydown', key);
       canvas.removeEventListener('webglcontextlost', failed);
       canvas.remove();
       for (const el of controls) el.removeAttribute('style');
       town.dispose();
       student.dispose();
-      sky();
+      sky.dispose();
       grade.dispose();
       renderer.dispose();
       renderer.forceContextLoss();

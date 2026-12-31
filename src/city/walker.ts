@@ -1,7 +1,8 @@
 import * as T from 'three';
+import { palettes, type Appearance } from './appearance';
 import { pavementHeight, sampleRoute, type Route } from './streets';
 
-// A small jointed model shares the player's yellow jacket and blue backpack with the HUD.
+// The jointed model shares the portrait's palette and backpack straps.
 export function walker(scene: T.Scene) {
   const avatar = new T.Group();
   scene.add(avatar);
@@ -33,16 +34,23 @@ export function walker(scene: T.Scene) {
     return mesh;
   }
   const coat = new T.Group();
+  coat.scale.setScalar(1.14);
   avatar.add(coat);
   part(coat, ball, gold, 0, 0.88, 0, 0.77, 0.86, 0.53);
-  part(coat, ball, skin, 0, 1.57, 0.02, 0.96, 0.93, 0.91);
-  part(coat, ball, hair, 0, 1.83, -0.07, 1.08, 0.72, 1.05);
-  part(coat, ball, hair, -0.21, 1.86, 0.29, 0.72, 0.39, 0.42);
+  const head = new T.Group();
+  head.position.y = 1.57;
+  coat.add(head);
+  part(head, ball, skin, 0, 0, 0.02, 0.96, 0.93, 0.91);
+  part(head, ball, hair, 0, 0.26, -0.07, 1.08, 0.72, 1.05);
+  part(head, ball, hair, -0.21, 0.29, 0.29, 0.72, 0.39, 0.42);
+  part(head, ball, hair, 0.29, 0.25, 0.26, 0.47, 0.38, 0.42);
+  part(head, ball, ink, 0, -0.18, 0.437, 0.16, 0.065, 0.047);
   part(coat, cube, ink, 0, 0.93, -0.33, 0.63, 0.68, 0.28);
   part(coat, cube, 0x49a8b5, 0, 0.91, -0.5, 0.51, 0.39, 0.1);
   const limbs = [-1, 1].map((side) => {
-    part(coat, ball, ink, side * 0.2, 1.55, 0.432, 0.076, 0.12, 0.07);
-    part(coat, ball, skin, side * 0.48, 1.55, 0.01, 0.17, 0.23, 0.19);
+    part(coat, cube, ink, side * 0.24, 0.95, 0.18, 0.075, 0.48, 0.1);
+    part(head, ball, ink, side * 0.2, -0.02, 0.432, 0.088, 0.138, 0.07);
+    part(head, ball, skin, side * 0.48, -0.02, 0.01, 0.17, 0.23, 0.19);
     const leg = new T.Group(),
       arm = new T.Group();
     leg.position.set(side * 0.17, 0.61, 0);
@@ -100,16 +108,27 @@ export function walker(scene: T.Scene) {
     if (dots.instanceColor) dots.instanceColor.needsUpdate = true;
     avatar.position.set(x, pavementHeight(x, z), z);
     coat.rotation.y = yaw;
+    head.rotation.x = stride ? -0.1 : -0.38;
     const swing = Math.sin(stride * 1.9);
     for (const { arm, leg, side } of limbs) {
       leg.rotation.x = side * swing * 0.68;
       arm.rotation.x = -side * swing * 0.55;
     }
     coat.position.y = 0.075 * Math.abs(swing);
-    pointer.position.y = 2.66 + 0.085 * Math.sin(time * 3);
+    pointer.position.y = 3.05 + 0.085 * Math.sin(time * 3);
     pointer.rotation.y = time * 1.7;
   }
   return {
+    position: avatar.position,
+    dress(look: Appearance) {
+      paint.get(skin)!.color.set(palettes.skin[look.skin]);
+      paint.get(hair)!.color.set(palettes.hair[look.hair]);
+      paint.get(gold)!.color.set(palettes.jacket[look.jacket]);
+      paint.forEach(material => material.emissive.copy(material.color));
+    },
+    night(enabled: boolean) {
+      paint.forEach(material => { material.emissiveIntensity = enabled ? 0.42 : 0; });
+    },
     pose,
     trail,
     dispose() {

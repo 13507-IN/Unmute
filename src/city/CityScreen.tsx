@@ -21,6 +21,11 @@ import {
   LockKeyhole,
   Map as MapIcon,
   MapPin,
+  Moon,
+  Pencil,
+  Sun,
+  ChevronDown,
+  ChevronUp,
   MessageCircle,
   Mic,
   Pause,
@@ -50,7 +55,6 @@ import {
   mayor,
   newJourney,
   places,
-  portrait,
   residents,
   roles,
   storyAt,
@@ -61,9 +65,11 @@ import '@fontsource-variable/nunito';
 import './city.css';
 import { stopNames, walkingRoute, type Stop } from './streets';
 import type { TownMap } from './renderer';
+import { Avatar, Wardrobe } from './Avatar';
+import { appearance } from './appearance';
 import { homes } from './home';
 
-type Panel = 'talk' | 'journey' | 'people' | 'rewards' | 'done' | 'travel' | Place;
+type Panel = 'wardrobe' | 'talk' | 'journey' | 'people' | 'rewards' | 'done' | 'travel' | Place;
 const pins = {
   Campus: GraduationCap,
   Café: Coffee,
@@ -73,32 +79,6 @@ const pins = {
   Riverside: Waves,
 };
 const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
-
-function Student() {
-  return (
-    <svg viewBox="0 0 80 80" aria-hidden="true">
-      <circle cx="40" cy="40" r="40" fill="#80d4e3" />
-      <path d="M6 80Q9 56 39 58T74 80" fill="#344769" />
-      <path d="M13 80Q11 60 38 55Q68 58 68 80" fill="#ffb632" />
-      <path d="M28 57L40 73L52 57" fill="#fff3c9" />
-      <rect x="33" y="45" width="15" height="19" rx="7" fill="#de8356" />
-      <path d="M18 40Q6 16 23 12Q22 8 21 7Q26 9 33 8Q56 1 62 17Q73 20 63 43" fill="#36263b" />
-      <g fill="#ffbf88">
-        <circle cx="18" cy="41" r="6" />
-        <circle cx="62" cy="41" r="6" />
-        <rect x="20" y="16" width="40" height="42" rx="19" />
-      </g>
-      <path d="M17 40Q23 34 25 25Q37 30 47 20Q49 28 60 33L63 23L51 12L28 12L16 22" fill="#402e40" />
-      <path d="M25 17Q36 10 46 13" fill="none" stroke="#66414a" strokeWidth="3" strokeLinecap="round" />
-      <g fill="#332838">
-        <ellipse cx="31" cy="38" rx="2.4" ry="3.4" />
-        <ellipse cx="50" cy="38" rx="2.4" ry="3.4" />
-        <path d="M34 46Q41 49 47 46Q41 57 34 46" />
-      </g>
-      <path d="M22 62L27 80M58 62L54 80" stroke="#384766" strokeWidth="6" />
-    </svg>
-  );
-}
 
 function Overlay({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -130,13 +110,15 @@ interface Props {
 }
 
 export function CityScreen({ profile, save, practice, settings, toggleMute, aiAvailable }: Props) {
+  const [compactQuest, setCompactQuest] = useState(false);
+  const night = profile.nightMode === true;
   const [live, setLive] = useState(false);
   const host = useRef<HTMLDivElement>(null);
   const map = useRef<TownMap | null>(null);
   const [ready, setReady] = useState(false);
   const here: Stop =
     profile.cityStop && stopNames.includes(profile.cityStop) ? profile.cityStop : 'Riverside';
-  const [walking, setWalking] = useState<Stop | null>(null);
+  const [walking, setWalking] = useState<{ to: Stop; distance: number } | null>(null);
   const [touring, setTouring] = useState(here === 'Home');
   const [meters, setMeters] = useState(0);
   const latest = useRef(profile);
@@ -156,6 +138,7 @@ export function CityScreen({ profile, save, practice, settings, toggleMute, aiAv
   const level = Math.min(progress.chapter, mayor);
   const home = homes[level];
   const story = storyAt(progress);
+  const replies = playedTurns(progress).length;
   const muted = !profile.settings.sfxVolume && !profile.settings.voiceVolume;
   const reduced =
     profile.settings.reducedMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -194,6 +177,19 @@ export function CityScreen({ profile, save, practice, settings, toggleMute, aiAv
       map.current = null;
     };
   }, [failed, reduced]);
+  useEffect(() => {
+    if (ready) map.current?.dress(appearance(profile.avatar));
+  }, [ready, profile.avatar]);
+  useEffect(() => {
+    if (ready) map.current?.night(night);
+  }, [ready, night]);
+  useEffect(() => {
+    const card = host.current?.parentElement?.querySelector('.quest');
+    if (!ready || !card) return;
+    const observer = new ResizeObserver(() => map.current?.layout());
+    observer.observe(card);
+    return () => observer.disconnect();
+  }, [ready, walking, touring]);
   useEffect(() => map.current?.guide(story.place), [story.place]);
   useEffect(() => map.current?.upgrade(level), [level]);
   function tour(enabled: boolean) {
@@ -203,6 +199,7 @@ export function CityScreen({ profile, save, practice, settings, toggleMute, aiAv
   function visit(to: Stop, action: Panel | null = null) {
     if (walking) return;
     open(null);
+    setCompactQuest(false);
     if (touring) tour(false);
     function arrive() {
       const next = { ...latest.current, cityStop: to };
@@ -216,8 +213,9 @@ export function CityScreen({ profile, save, practice, settings, toggleMute, aiAv
       arrive();
       return;
     }
-    setMeters(Math.ceil(walkingRoute(here, to).length * 2));
-    setWalking(to);
+    const distance = Math.ceil(walkingRoute(here, to).length * 2);
+    setMeters(distance);
+    setWalking({ to, distance });
     map.current.travel(to, setMeters, arrive);
   }
   function talk() {
@@ -228,16 +226,19 @@ export function CityScreen({ profile, save, practice, settings, toggleMute, aiAv
   const contacts = Object.keys(progress.bonds).length;
   const title =
     progress.chapter < mayor
-      ? 'Chapter ' + String(progress.chapter + 1).padStart(2, '0')
+      ? 'Chapter ' + (progress.chapter + 1)
       : 'Council request ' + (progress.chapter - mayor + 1);
   const role = roles[level];
   return (
-    <main className="town">
+    <main className="town" data-night={night && ready} data-rendered={ready}>
       <div className="town-view" ref={host} aria-hidden="true" />
       <header className="town-head">
-        <button className="town-profile town-paper" onClick={() => open('journey')}>
-          <Student />
-          <span>
+        <div className="town-profile town-paper">
+          <button className="town-edit" onClick={() => open('wardrobe')} aria-label="Customize avatar" title="Customize avatar">
+            <Avatar look={appearance(profile.avatar)} />
+            <Pencil size={22} aria-hidden="true" />
+          </button>
+          <button className="town-rank" onClick={() => open('journey')} title="Journey to mayor">
             <b>{role}</b>
             <span className="town-level">
               Lv. {level + 1} <small>{profile.xp.toLocaleString()} XP</small>
@@ -248,44 +249,27 @@ export function CityScreen({ profile, save, practice, settings, toggleMute, aiAv
                   width:
                     (level === mayor
                       ? 100
-                      : ((level + playedTurns(progress).length / story.beats.length) / mayor) * 100) +
+                      : ((level + replies / story.beats.length) / mayor) * 100) +
                     '%',
                 }}
               />
             </span>
-          </span>
-        </button>
+          </button>
+        </div>
         <h1>
-          <MapPin size={22} fill="#ffbe47" />
+          <MapPin size={24} fill="#ffbe47" />
           Echo City
         </h1>
         <div className="town-resources">
           <button
             onClick={() => open('people')}
-            className="town-paper"
-            title="Connections"
-            aria-label={contacts + ' connections'}
+            className="town-paper town-counts"
+            title="Community"
+            aria-label={contacts + ' connections, ' + progress.members + ' members, ' + progress.followers + ' followers'}
           >
-            <Heart fill="#f87382" />
-            {contacts}
-          </button>
-          <button
-            onClick={() => open('people')}
-            className="town-paper"
-            title="Community members"
-            aria-label={progress.members + ' members'}
-          >
-            <Users fill="#6ec6aa" />
-            {compact.format(progress.members)}
-          </button>
-          <button
-            onClick={() => open('people')}
-            className="town-paper"
-            title="Channel followers"
-            aria-label={progress.followers + ' followers'}
-          >
-            <Youtube fill="#fc6655" />
-            {compact.format(progress.followers)}
+            <span title="Connections"><Heart fill="#f87382" />{contacts}</span>
+            <span title="Community members"><Users fill="#6ec6aa" />{compact.format(progress.members)}</span>
+            <span title="Channel followers"><Youtube fill="#fc6655" />{compact.format(progress.followers)}</span>
           </button>
           <button
             onClick={toggleMute}
@@ -319,8 +303,14 @@ export function CityScreen({ profile, save, practice, settings, toggleMute, aiAv
             onClick={() => visit(place, active ? 'talk' : scenic ? null : place)}
           >
             <span>
-              <Icon size={20} />
-              {place === 'Home' ? 'My home' : place}
+              {active ? (
+                <>
+                  <Avatar npc={story.npc} />
+                  <span className="pin-name">{story.npc}<small>{place}</small></span>
+                </>
+              ) : (
+                <><Icon size={18} />{place === 'Home' ? 'My home' : place}</>
+              )}
               {active ? (
                 <span className="town-alert">!</span>
               ) : locked ? (
@@ -338,6 +328,13 @@ export function CityScreen({ profile, save, practice, settings, toggleMute, aiAv
         </button>
         {ready && (
           <div className="town-paper">
+            <button
+              aria-label={night ? 'Switch to day' : 'Switch to night'}
+              title={night ? 'Switch to day' : 'Switch to night'}
+              onClick={() => save({ ...profile, nightMode: !night })}
+            >
+              {night ? <Sun fill="#ffca47" /> : <Moon fill="#9db8ef" />}
+            </button>
             <button
               disabled={!!walking}
               aria-label="Zoom in"
@@ -367,8 +364,14 @@ export function CityScreen({ profile, save, practice, settings, toggleMute, aiAv
       </aside>
       {walking ? (
         <section className="quest town-paper walk-progress">
-          <h2>Walking to {walking}</h2>
+          <h2>Walking to {walking.to}</h2>
           <p>{meters} m left</p>
+          <progress
+            className="walk-meter"
+            value={walking.distance - meters}
+            max={walking.distance}
+            aria-label="Walk progress"
+          />
           <button className="town-cta" onClick={() => map.current?.finish()}>
             <FastForward />
             Skip walk
@@ -399,20 +402,28 @@ export function CityScreen({ profile, save, practice, settings, toggleMute, aiAv
           </button>
         </section>
       ) : (
-        <section className="quest town-paper">
+        <section className="quest town-paper" data-compact={compactQuest} aria-label="Main quest">
           <div className="quest-meta">
-            <span>
-              <Star size={16} fill="#ffbd32" /> Main quest
-            </span>
-            {title}
+            <span><Star size={17} fill="#ffbd32" />{title}</span>
+            <button aria-expanded={!compactQuest} aria-label={compactQuest ? 'Expand quest' : 'Collapse quest'}
+              onClick={() => setCompactQuest(!compactQuest)}>
+              {compactQuest ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
+            </button>
           </div>
           <h2>{story.title}</h2>
-          <p>{story.task}</p>
+          {!compactQuest && <>
+            <p>{replies ? story.beats[replies].goal + '.' : story.task}</p>
+            <div className="quest-rewards">
+              <span><MessageCircle size={16} />{replies} of {story.beats.length} replies</span>
+              <span><Star size={16} fill="#ffbd32" />{progress.started ? '50 XP to finish' : '100 XP available'}</span>
+            </div>
+          </>}
           <button className="town-cta" onClick={talk}>
             {here !== story.place ? (
               <>
                 <Footprints size={20} />
-                Walk to {story.place} · {Math.ceil(walkingRoute(here, story.place).length * 2)} m
+                Walk to {story.place}
+                <small>{Math.ceil(walkingRoute(here, story.place).length * 2)} m</small>
               </>
             ) : (
               <>
@@ -444,6 +455,14 @@ export function CityScreen({ profile, save, practice, settings, toggleMute, aiAv
         </button>
       </nav>
 
+      {panel === 'wardrobe' && (
+        <Overlay title="Your avatar" close={close}>
+          <Wardrobe initial={appearance(profile.avatar)} apply={avatar => {
+            save({ ...profile, avatar });
+            close();
+          }} />
+        </Overlay>
+      )}
       {panel === 'travel' && (
         <Overlay title="Travel around Echo City" close={close}>
           <p>
@@ -505,7 +524,7 @@ export function CityScreen({ profile, save, practice, settings, toggleMute, aiAv
           close={close}
         >
           <div className="town-person">
-            <img src={portrait(reward.npc)} alt="" />
+            <Avatar npc={reward.npc} />
             <div>
               <b>{reward.npc}</b>
               <p>{reward.line}</p>
@@ -564,9 +583,12 @@ export function CityScreen({ profile, save, practice, settings, toggleMute, aiAv
             }
             .
           </p>
-          <button className="town-cta" onClick={close}>
-            Back to Echo City <ArrowRight />
-          </button>
+          <div className="town-actions">
+            <button onClick={close}>Back to city</button>
+            <button className="town-cta" onClick={talk}>
+              Meet {story.npc} <ArrowRight size={18} />
+            </button>
+          </div>
         </Overlay>
       )}
       {panel === 'journey' && (
@@ -615,7 +637,7 @@ export function CityScreen({ profile, save, practice, settings, toggleMute, aiAv
           </div>
           {people.map((name) => (
             <div className="town-row" key={name}>
-              <img src={portrait(name)} alt="" />
+              <Avatar npc={name} />
               <div>
                 <b>{name}</b>
                 <small>{residents[name]}</small>
@@ -819,11 +841,14 @@ function Conversation({ profile, save, close, finish, aiAvailable, live, setLive
       ) : (
         <>
           <div className="town-label">
-            {story.place} · {aiLine ? 'Live AI' : 'Scripted practice'} · {index + 1}/{story.beats.length}
+            {story.place} · {aiLine ? 'Live AI' : 'Scripted practice'} · Reply {index + 1} of {story.beats.length}
             {beat.prompt && <span className="challenge-tag">Challenge</span>}
           </div>
+          <div className="reply-steps" aria-hidden="true">
+            {story.beats.map((item, i) => <i key={item.goal} data-step={i < index ? 'done' : i === index ? 'active' : 'next'} />)}
+          </div>
           <div className="town-person" aria-live="polite">
-            <img src={portrait(story.npc)} alt="" />
+            <Avatar npc={story.npc} />
             <div>
               <b>{story.npc}</b> · {residents[story.npc]}
               <p>{line}</p>

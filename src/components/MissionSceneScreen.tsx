@@ -582,7 +582,7 @@ export function MissionSceneScreen({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col justify-between overflow-hidden bg-[#0B0F1A]"
+      className="mission-stage fixed inset-0 z-50 flex flex-col justify-between overflow-hidden bg-[#0B0F1A]"
       onMouseMove={(e) => {
         if (profile.settings.reducedMotion) return;
         const rect = e.currentTarget.getBoundingClientRect();

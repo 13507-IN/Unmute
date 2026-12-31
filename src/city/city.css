@@ -1,7 +1,7 @@
 .town,
 .town-panel {
   --ink: #252e47;
-  --paper: #fff9e9;
+  --paper: #fffaf0;
   --gold: #ffca47;
   --teal: #18796f;
   font-family: 'Nunito Variable', sans-serif;
@@ -28,8 +28,7 @@
   background: #87bfc0 url('/assets/echo-city-map.jpg') center/cover;
   --inset: clamp(16px, 2.6vw, 40px);
 }
-.town-view,
-.town:after {
+.town-view {
   pointer-events: none;
   position: absolute;
   inset: 0;
@@ -165,7 +164,7 @@
 }
 @media (max-width: 760px) {
   .town-tools {
-    top: 106px;
+    top: 104px;
     right: 10px;
     gap: 10px;
   }
@@ -175,18 +174,14 @@
     font-size: 13px;
   }
   .town-tools div button {
-    width: 32px;
-    height: 34px;
+    width: 38px;
+    height: 39px;
   }
   .town-tools div svg {
     width: 18px;
   }
 }
-.town:after {
-  content: '';
-  z-index: -1;
-  background: linear-gradient(#23345547, transparent 19%, transparent 75%, #1023484a);
-}
+
 .town button,
 .town-panel button {
   cursor: pointer;
@@ -222,10 +217,7 @@
   background: var(--paper);
   border: 2px solid var(--ink);
   border-radius: 23px;
-  box-shadow:
-    0 4px 0 #252e47,
-    0 9px 18px #1e223846,
-    inset 0 2px 0 white;
+  border-bottom-width: 4px;
 }
 .town-head,
 .town-resources,
@@ -254,21 +246,39 @@
 .town-head button {
   pointer-events: auto;
 }
-.town .town-profile {
-  padding: 6px 18px 6px 6px;
+.town-profile {
+  display: flex;
+  align-items: center;
+  padding: 5px 16px 5px 5px;
   gap: 12px;
-  text-align: left;
-  border-radius: 45px 22px 22px 45px;
+  border-radius: 50px 22px 22px 50px;
+  pointer-events: auto;
 }
-.town-profile > svg {
-  width: 66px;
-  height: 66px;
+.town .town-rank {
+  display: block;
+  min-width: 132px;
+  text-align: left;
+}
+.town-edit {
+  position: relative;
+  border-radius: 50%;
+}
+.city-avatar {
+  width: 64px;
+  height: 64px;
+  flex-shrink: 0;
   border: 2px solid var(--ink);
   border-radius: 50%;
   overflow: hidden;
 }
-.town-profile > span {
-  min-width: 134px;
+.town-edit svg:last-child {
+  position: absolute;
+  bottom: -2px;
+  right: -4px;
+  background: var(--gold);
+  border-radius: 50%;
+  border: 2px solid var(--ink);
+  padding: 3px;
 }
 .town-profile b {
   display: block;
@@ -284,7 +294,7 @@
   font-weight: 900;
 }
 .town-level small {
-  color: #38796e;
+  color: #22695e;
   font-size: 12px;
 }
 .town-meter {
@@ -309,11 +319,9 @@
   align-items: center;
   gap: 7px;
   color: white;
-  font-size: clamp(26px, 2.5vw, 40px);
-  text-shadow:
-    0 3px var(--ink),
-    0 4px 8px #0007;
-  -webkit-text-stroke: 4px var(--ink);
+  font-size: clamp(26px, 2.5vw, 32px);
+  white-space: nowrap;
+  -webkit-text-stroke: 5px var(--ink);
   paint-order: stroke fill;
 }
 .town-head h1 svg {
@@ -331,11 +339,24 @@
 .town-resources button:nth-last-child(-n + 2) {
   padding: 0;
 }
-.town-resources button:nth-last-child(2) {
-  margin-left: 8px;
+.town-resources .town-counts {
+  gap: 0;
+  padding: 0 4px;
 }
+.town-counts span, .quest-rewards span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.town-counts span {
+  padding: 0 12px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.town-counts span + span { border-left: 1px solid #cfc7b5; }
 .town-pin {
   position: absolute;
+  width: max-content;
   translate: -50% -100%;
   z-index: 1;
   padding-bottom: 11px;
@@ -359,13 +380,10 @@
 .town-pin > span {
   position: relative;
   border-radius: 15px;
-  padding: 9px 14px;
+  padding: 8px 13px;
   display: flex;
   align-items: center;
   gap: 7px;
-  box-shadow:
-    0 3px var(--ink),
-    0 8px 14px #152a354a;
 }
 .town-pin > span:after {
   content: '';
@@ -376,31 +394,35 @@
   height: 16px;
   translate: -50% 0;
   rotate: 45deg;
-  border-bottom: 2px solid;
+  border-bottom: 3px solid;
   border-right: 2px solid;
   background: inherit;
-  box-shadow: 2px 2px var(--ink);
 }
 .town-pin[data-active='true'] > span {
   background: var(--gold);
   font-size: 19px;
-  padding: 11px 20px;
+  padding: 5px 19px 5px 6px;
+  border-radius: 32px 17px 17px 32px;
+  gap: 9px;
   animation: pin-bob 3s ease-in-out infinite;
 }
+.town-pin .city-avatar { width: 45px; height: 45px; }
+.pin-name { text-align: left; line-height: 1.15; font-weight: 1000; }
+.pin-name small { display: block; font-size: 13px; font-weight: 850; }
 .town-alert {
   position: absolute;
   right: -12px;
   top: -16px;
   border: 2px solid var(--ink);
   color: white;
-  background: #ed5846;
+  background: #cf3f32;
   font-size: 19px;
   line-height: 25px;
   border-radius: 50%;
   width: 29px;
   height: 29px;
   font-weight: 1000;
-  box-shadow: 0 2px var(--ink);
+  border-bottom-width: 4px;
 }
 @keyframes pin-bob {
   50% {
@@ -419,14 +441,12 @@
 .quest {
   left: var(--inset);
   width: min(365px, 37vw);
-  padding: 21px 23px 23px;
+  padding: 15px 21px 20px;
 }
 .quest-meta {
   font-weight: 900;
   color: #6a655e;
-  font-size: 12px;
-  letter-spacing: 0.075em;
-  text-transform: uppercase;
+  font-size: 14px;
   justify-content: space-between;
 }
 .quest-meta span {
@@ -438,13 +458,43 @@
 }
 .quest h2 {
   font-size: clamp(24px, 2.12vw, 31px);
-  margin: 12px 0 6px;
+  margin: 8px 0 6px;
 }
 .quest p {
   color: #515868;
   font-weight: 700;
   font-size: 16px;
   line-height: 1.4;
+}
+.quest-meta button {
+  margin: -4px -7px -4px auto;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+}
+.quest-meta button:hover { background: #f0ebdd; }
+.quest[data-compact=true] h2 { font-size: 20px; }
+.quest-rewards {
+  display: flex;
+  gap: 18px;
+  margin-top: 14px;
+  color: #485068;
+  font-size: 14px;
+  font-weight: 850;
+}
+.quest-rewards span:first-child { color: #17695c; }
+.quest .town-cta small {
+  margin-left: auto;
+  font-size: 14px;
+  white-space: nowrap;
+  font-weight: 850;
+}
+.quest .town-cta small + svg { margin-left: 0; }
+.walk-meter {
+  accent-color: var(--teal);
+  width: 100%;
+  height: 12px;
+  margin-top: 12px;
 }
 .town .town-cta {
   display: flex;
@@ -453,12 +503,10 @@
   background: var(--gold);
   border: 2px solid var(--ink);
   border-radius: 15px;
-  box-shadow:
-    0 3px var(--ink),
-    inset 0 -4px #ed9e24;
+  border-bottom-width: 4px;
   gap: 10px;
   width: 100%;
-  margin-top: 18px;
+  margin-top: 15px;
   font-size: 17px;
   font-weight: 1000;
 }
@@ -496,7 +544,7 @@
 }
 .town-panel::backdrop {
   background: #16213970;
-  backdrop-filter: blur(5px);
+
 }
 .town-panel header,
 .town-actions {
@@ -548,8 +596,8 @@
   font-size: 13px;
   color: #525568;
 }
-.town-row img,
-.town-person img {
+.town-row .city-avatar,
+.town-person .city-avatar {
   height: 44px;
   width: 44px;
   object-fit: cover;
@@ -564,7 +612,7 @@
   padding: 18px 0;
   gap: 14px;
 }
-.town-person img {
+.town-person .city-avatar {
   height: 62px;
   width: 62px;
 }
@@ -623,6 +671,44 @@
   opacity: 0.5;
   cursor: default;
 }
+.reply-steps {
+  display: flex;
+  gap: 4px;
+  margin-top: 10px;
+}
+.reply-steps i {
+  flex: 1;
+  height: 6px;
+  border-radius: 8px;
+  background: #e9e1cf;
+}
+.reply-steps [data-step=done] { background: var(--teal); }
+.reply-steps [data-step=active] { background: var(--gold); }
+.avatar-preview {
+  display: grid;
+  place-items: center;
+  background: #c9ede5;
+  border-radius: 18px;
+  padding: 17px;
+}
+.avatar-preview .city-avatar { width: 130px; height: 130px; }
+.avatar-colors {
+  display: grid;
+  grid-template-columns: repeat(6,1fr);
+  margin: 15px 0;
+}
+.avatar-colors legend { font-weight: 900; margin-bottom: 4px; }
+.avatar-colors button { min-height: 44px; border-radius: 12px; }
+.avatar-colors button span {
+  display: grid;
+  place-items: center;
+  width: min(9vw, 36px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid var(--ink);
+}
+.avatar-colors button[aria-pressed=true] span { outline: 2px solid var(--teal); outline-offset: 2px; }
+.avatar-colors svg { border-radius: 50%; background: white; padding: 2px; }
 .town-label {
   font-size: 14px;
   color: var(--teal);
@@ -641,8 +727,12 @@
 }
 @media (max-width: 1080px) {
   .town-head h1 {
-    display: none;
+    top: 0;
+    font-size: 26px;
   }
+  .town-resources { gap: 6px; }
+  .town-counts span { padding: 0 8px; }
+  .town-resources button { font-size: 15px; }
   .town-dock button {
     min-width: 64px;
   }
@@ -651,49 +741,66 @@
     width: 322px;
   }
 }
+@media (min-width: 761px) and (max-width: 980px) {
+  .town-head h1 { top: 89px; }
+}
 @media (max-width: 760px) {
   .town {
     --inset: 12px;
     min-height: 640px;
   }
-  .town-head {
-    align-items: flex-start;
+  .town-head { align-items: flex-start; }
+  .town-head h1 {
+    top: 100%;
+    margin-top: 4px;
+    left: 0;
+    translate: 0;
+    font-size: 22px;
+    gap: 4px;
+    -webkit-text-stroke-width: 4px;
   }
+  .town-head h1 svg { width: 20px; height: 20px; }
+  .town-edit svg:last-child { width: 19px; height: 19px; padding: 2px; }
   .town .town-profile {
     padding: 4px 10px 4px 4px;
     gap: 6px;
   }
-  .town-profile > svg {
-    width: 39px;
-    height: 39px;
+  .town-profile .city-avatar {
+    width: 44px;
+    height: 44px;
   }
-  .town-profile > span {
+  .town .town-rank {
     min-width: 88px;
+    max-width: min(26vw, 150px);
   }
   .town-profile b {
     font-size: 14px;
   }
   .town-level,
   .town-level small {
-    font-size: 10px;
+    font-size: 12px;
   }
   .town-meter {
     height: 6px;
     margin: 2px 0;
   }
   .town-resources {
+    display: grid;
+    grid-template-columns: auto 40px 40px;
     gap: 5px;
-    max-width: 49vw;
-    justify-content: flex-end;
-    flex-wrap: wrap;
+    justify-items: end;
+    position: relative;
   }
   .town-resources button {
-    min-width: 36px;
-    height: 36px;
+    min-width: 40px;
+    height: 40px;
     padding: 0 7px;
     font-size: 13px;
     gap: 3px;
   }
+  .town-resources .town-counts { padding: 0 3px; }
+  .town-resources button:nth-child(2) { grid-column: 2; }
+  .town-counts span { padding: 0 6px; gap: 3px; }
   .town-resources svg {
     width: 18px;
     height: 18px;
@@ -705,6 +812,14 @@
     gap: 4px;
     border-radius: 12px;
   }
+  .town-pin[data-active='true'] > span {
+    padding: 3px 12px 3px 4px;
+    border-radius: 22px 12px 12px 22px;
+    font-size: 15px;
+    gap: 6px;
+  }
+  .town-pin .city-avatar { height: 34px; width: 34px; }
+  .pin-name small { font-size: 12px; }
   .town-pin svg {
     width: 15px;
     height: 15px;
@@ -734,8 +849,9 @@
     padding: 12px 16px 15px;
   }
   .quest-meta {
-    font-size: 10px;
+    font-size: 12px;
   }
+  .quest-meta button { height: 36px; margin-block: -7px; }
   .quest-meta span {
     padding: 2px 6px;
   }
@@ -746,6 +862,7 @@
   .quest p {
     font-size: 14px;
   }
+  .quest-rewards { margin-top: 7px; font-size: 13px; gap: 14px; }
   .quest .town-cta {
     margin-top: 9px;
     min-height: 42px;
@@ -755,7 +872,7 @@
   .town-panel {
     padding: 17px;
   }
-  .town-person img {
+  .town-person .city-avatar {
     width: 44px;
     height: 44px;
   }
@@ -779,4 +896,137 @@
     min-height: 41px;
     padding: 6px 11px;
   }
+}
+@media (max-width: 560px) {
+  .town-resources .town-counts { grid-column: 1 / -1; }
+  .town-tools { top: 107px; }
+}
+@media (max-width: 410px) {
+  .town-counts span { padding: 0 4px; font-size: 12px; }
+  .town-resources svg { width: 16px; }
+}
+@media (max-width: 370px) {
+  .town-counts span { padding: 0 3px; font-size: 12px; }
+  .town-resources svg { width: 15px; }
+  .town .town-rank { min-width: 76px; }
+  .town .town-profile { padding-right: 6px; }
+  .town-profile b { font-size: 13px; }
+  .town-level small { font-size: 11px; }
+  .town-resources .town-counts { padding: 0; }
+  .quest-rewards span { gap: 3px; }
+  .town-panel { padding: 14px; }
+  .town .town-cta { padding-inline: 10px; font-size: 14px; gap: 6px; }
+}
+@media (max-height: 700px) {
+  .quest-rewards { margin-top: 5px; font-size: 13px; }
+  .quest h2 { font-size: 20px; }
+  .avatar-preview .city-avatar { width: 86px; height: 86px; }
+}
+.town[data-night=true] .town-paper { background: #222943; color: #fff6e6; border-color: #10162d; }
+.town[data-night=true] .town-paper .town-cta { color: var(--ink); }
+.town[data-night=true] .quest-meta button { color: #fff6e6; }
+.town[data-night=true] .town-edit { color: var(--ink); }
+.town[data-night=true] .home-card .quest-meta { color: #fff6e6; }
+.town[data-night=true] .quest p { color: #d7dff3; }
+.town[data-night=true] :is(.quest-rewards,.quest-rewards span,.town-level small) { color: #a3e8d7; }
+.town[data-night=true] .town-paper button:hover { color: var(--ink); background-color: #ffdc83; }
+.town[data-night=true] .town-rank:hover { border-radius: 6px; }
+.town[data-rendered=false] .town-pin[data-place='Campus'] { top: 29%; }
+.town[data-rendered=false] .town-pin[data-place='City Hall'] { left: 70%; top: 33%; }
+.town[data-rendered=false] .town-pin[data-place='Studio'] { left: 79%; top: 58%; }
+.town[data-rendered=false] .town-pin[data-place='Café'] { left: 52%; top: 68%; }
+@media (max-width: 760px) {
+  .town[data-rendered=false] .town-pin[data-place='City Hall'] { left: 65%; top: 39%; }
+  .town[data-rendered=false] .town-pin[data-place='Riverside'] { display: none; }
+  .town[data-rendered=false] .town-pin[data-place='Studio'] { left: 77%; top: 53%; }
+  .town[data-rendered=false] .town-pin[data-place='Home'] { left: 19%; top: 46%; }
+  .town[data-rendered=false] .town-pin[data-place='Café'] { left: 34%; top: 56%; }
+}
+[data-reduced-motion=true] .town button { transition: none; }
+
+/* Keep the map in the space between the two rows of controls on a sideways phone. */
+@media (orientation: landscape) and (max-height: 540px) {
+  .town {
+    --inset: 9px;
+    min-height: 0;
+  }
+  .town-head { align-items: center; }
+  .town-head h1 {
+    top: auto;
+    left: 47%;
+    translate: -50% 0;
+    margin: 0;
+    font-size: 22px;
+  }
+  .town .town-profile { padding: 3px 10px 3px 3px; gap: 7px; }
+  .town-profile .city-avatar { width: 42px; height: 42px; }
+  .town-edit svg:last-child { width: 18px; height: 18px; padding: 2px; }
+  .town .town-rank { min-width: 100px; max-width: 135px; }
+  .town-profile b { font-size: 14px; line-height: 1.1; }
+  .town-level, .town-level small { font-size: 11px; }
+  .town-meter { height: 5px; margin: 2px 0 0; }
+  .town-resources { display: flex; gap: 5px; }
+  .town-resources button { min-width: 40px; height: 40px; font-size: 13px; }
+  .town-counts span { padding: 0 6px; gap: 3px; }
+  .town-resources svg, .town-tools svg { width: 18px; height: 18px; }
+  .town-tools { top: 60px; gap: 6px; }
+  .town-tools .route-list { min-height: 36px; padding: 4px 10px; font-size: 13px; }
+  .town-tools div button { width: 38px; height: clamp(32px, 9dvh, 40px); }
+  .town-pin > span { padding: 5px 8px; gap: 5px; font-size: 13px; }
+  .town-pin[data-active=true] > span { padding: 3px 12px 3px 4px; font-size: 15px; gap: 5px; }
+  .town-pin .city-avatar { width: 34px; height: 34px; }
+  .pin-name small { font-size: 12px; }
+  .quest, .town-dock { bottom: var(--inset); translate: none; }
+  .town-dock { left: auto; right: var(--inset); width: auto; padding: 2px; }
+  .town-dock button { font-size: 11px; padding: 5px; min-width: 58px; gap: 2px; }
+  .town-dock svg { width: 20px; height: 20px; }
+  .quest, .town .walk-progress {
+    left: var(--inset);
+    width: min(42vw, 280px);
+    padding: 9px 12px 10px;
+    max-height: calc(100dvh - 85px);
+    overflow-y: auto;
+  }
+  .quest-meta { font-size: 12px; }
+  .quest-meta span { padding: 2px 6px; }
+  .quest-meta button { height: 36px; margin-block: -6px; }
+  .quest h2 { font-size: 19px; margin: 5px 0; }
+  .quest p, .quest small { font-size: 13px; }
+  .quest-rewards { margin-top: 6px; font-size: 12px; gap: 10px; }
+  .quest-rewards span { gap: 3px; }
+  .quest .town-cta { min-height: 40px; padding: 5px 9px; gap: 5px; margin-top: 8px; font-size: 14px; }
+  .quest .town-cta small { font-size: 12px; }
+  .town-panel { max-height: 95dvh; padding: 16px; }
+  .town-panel[open]:has(#town-reply) {
+    display: grid;
+    width: min(96vw, 850px);
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    grid-template-rows: auto auto auto 1fr;
+    column-gap: 18px;
+    padding: 12px 16px;
+    font-size: 14px;
+  }
+  .town-panel:has(#town-reply) header { margin-bottom: 6px; gap: 6px; }
+  .town-panel:has(#town-reply) h2 { font-size: 20px; }
+  .town-label, .town-panel .town-live { font-size: 13px; }
+  .town-panel:has(#town-reply) .town-person { display: block; padding: 10px 0 0; }
+  .town-panel:has(#town-reply) .town-person p { font-size: 15px; }
+  .town-panel:has(#town-reply) .town-person .city-avatar { float: left; margin-right: 8px; width: 40px; height: 40px; }
+  .town-panel fieldset:has(#town-reply) { grid-column: 2; grid-row: 1 / 5; min-width: 0; }
+  .town-panel #town-reply { height: 65px; padding: 8px; font-size: 16px; }
+  .town-panel:has(#town-reply) .town-actions { grid-column: 1 / -1; margin-top: 8px; }
+  .town-panel:has(#town-reply) .town-cta { min-height: 40px; padding: 5px 14px; font-size: 15px; }
+  .town-options { margin: 4px 0; }
+  .town-panel .town-live { margin-top: 6px; }
+  .town-panel label, .town-panel .town-bonus { margin-bottom: 5px; }
+}
+@media (orientation: landscape) and (max-height: 540px) and (max-width: 700px) {
+  .town-head h1 { display: none; }
+}
+@media (orientation: landscape) and (max-height: 330px) {
+  .town-tools div { display: grid; grid-template-columns: 1fr 1fr; }
+  .quest { width: min(47vw, 280px); }
+  .quest .town-cta { font-size: 13px; }
+  .town-panel:has(#town-reply) .town-person p { font-size: 14px; }
+  .town-panel #town-reply { height: 48px; }
 }

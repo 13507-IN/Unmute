@@ -48,6 +48,8 @@ export type MissionRuntimeState =
   | 'ERROR';
 
 export interface PlayerProfile {
+  avatar?: import('../city/appearance').Appearance;
+  nightMode?: boolean;
   cityStop?: import('../city/streets').Stop;
   journey?: import('../city/story').Progress;
   id: string;

@@ -4,6 +4,7 @@ import { JournalSettingsScreen } from './components/JournalSettingsScreen';
 import { MissionSceneScreen } from './components/MissionSceneScreen';
 import { OnboardingScreen } from './components/OnboardingScreen';
 import { ResultsScreen } from './components/ResultsScreen';
+import { RotatePhone } from './components/RotatePhone';
 import { TopNav, type AppView } from './components/TopNav';
 import { WorldMapScreen } from './components/WorldMapScreen';
 import { MISSIONS } from './data/missions';
@@ -215,6 +216,7 @@ export function App() {
 
   return (
     <div data-reduced-motion={profile.settings.reducedMotion} className="min-h-screen bg-[#0B0F1A] text-slate-100 flex flex-col">
+      <RotatePhone />
       {view !== 'mission' && view !== 'home' && (
         <TopNav
           currentView={view}

@@ -29,7 +29,7 @@ export function miniature(scene: T.Scene, level: number) {
     plane: new T.PlaneGeometry(),
   };
   type Shape = keyof typeof shapes;
-  type Paint = 'finish' | 'foliage' | 'shade' | 'water';
+  type Paint = 'finish' | 'foliage' | 'shade' | 'water' | 'lit' | 'pool';
   type Piece = { matrix: T.Matrix4; color: number };
   const batches = new Map<string, { shape: Shape; paint: Paint; pieces: Piece[] }>();
   const scratch = new T.Object3D();
@@ -108,7 +108,8 @@ export function miniature(scene: T.Scene, level: number) {
     disk(ink, x, 0.8, z, 0.075, 1.6);
     disk(ink, x, 0.2, z, 0.2, 0.4);
     disk(ink, x, 1.62, z, 0.32, 0.09);
-    put('round', 0xffe59a, x, 1.78, z, 0.34, 0.38, 0.34);
+    put('round', 0xffe59a, x, 1.78, z, 0.34, 0.38, 0.34, 0, 0, 0, 'lit');
+    put('plane', white, x, 0.145, z, 5.4, 5.4, 1, -Math.PI / 2, 0, 0, 'pool');
     put('spire', ink, x, 2, z, 0.45, 0.22, 0.45);
     shade(x, z, 1, 1);
   }
@@ -116,10 +117,12 @@ export function miniature(scene: T.Scene, level: number) {
     const step = w / count;
     for (let i = 0; i < count; i++) {
       const offset = (i - (count - 1) * 0.5) * step;
-      const pane = (c: number, u: number, v: number, width: number, h: number, depth: number) =>
-        side
-          ? box(c, x + 0.035, y + v, z + offset + u, depth, h, width)
-          : box(c, x + offset + u, y + v, z + 0.035, width, h, depth);
+      const occupied = Math.floor(x + z + y * 3 + i * 5) % 3 !== 0;
+      const pane = (c: number, u: number, v: number, width: number, h: number, depth: number) => {
+        const paint = occupied && (c === glass || c === 0x93c4c5) ? 'lit' : 'finish';
+        if (side) put('box', c, x + 0.035, y + v, z + offset + u, depth, h, width, 0, 0, 0, paint);
+        else put('box', c, x + offset + u, y + v, z + 0.035, width, h, depth, 0, 0, 0, paint);
+      };
       pane(ink, 0, 0, 0.74, 1.12, 0.06);
       pane(glass, 0, 0.07, 0.63, 0.88, 0.085);
       pane(0x93c4c5, 0, 0.31, 0.61, 0.24, 0.1);
@@ -729,6 +732,7 @@ export function miniature(scene: T.Scene, level: number) {
   });
   return {
     upgrade,
+    night: mat.night,
     update(t: number) {
       mat.clock.value = t;
       animate.forEach((fn) => fn(t));
@@ -741,6 +745,8 @@ export function miniature(scene: T.Scene, level: number) {
       mat.finish.dispose();
       mat.foliage.dispose();
       mat.shade.dispose();
+      mat.lit.dispose();
+      mat.pool.dispose();
       mat.water.dispose();
     },
   };
